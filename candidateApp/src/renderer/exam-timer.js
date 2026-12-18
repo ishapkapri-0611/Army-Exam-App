@@ -7,23 +7,31 @@ class ExamTimer {
         this.totalSeconds = this.duration;
     }
 
+    emitTick() {
+        const safeSeconds = Math.max(0, this.totalSeconds);
+        const minutes = Math.floor(safeSeconds / 60);
+        const seconds = safeSeconds % 60;
+
+        // Amber warning under 5 minutes (<= 300s), pulsing red under 1 minute (<= 60s)
+        const isWarning = safeSeconds <= 300 && safeSeconds > 60;
+        const isBlinking = safeSeconds <= 60;
+        const isCritical = safeSeconds <= 60;
+
+        this.onTick({
+            minutes,
+            seconds,
+            isWarning,
+            isBlinking,
+            isCritical,
+            totalSeconds: safeSeconds
+        });
+    }
+
     start() {
+        this.emitTick();
         this.interval = setInterval(() => {
             this.totalSeconds--;
-
-            const minutes = Math.floor(this.totalSeconds / 60);
-            const seconds = this.totalSeconds % 60;
-
-            const isBlinking = this.totalSeconds <= 60;
-            const isCritical = this.totalSeconds <= 30;
-
-            this.onTick({
-                minutes,
-                seconds,
-                isBlinking,
-                isCritical,
-                totalSeconds: this.totalSeconds
-            });
+            this.emitTick();
 
             if (this.totalSeconds <= 0) {
                 this.destroy();
@@ -33,6 +41,9 @@ class ExamTimer {
     }
 
     destroy() {
-        clearInterval(this.interval);
+        if (this.interval) {
+            clearInterval(this.interval);
+            this.interval = null;
+        }
     }
 }

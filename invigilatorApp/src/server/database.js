@@ -3,8 +3,8 @@ const path = require('path');
 const DocumentParser = require('../../shared-lib/utils/document-parser');
 
 class Database {
-    constructor() {
-        this.dbPath = path.join(__dirname, 'exam.db');
+    constructor(dbPath = null) {
+        this.dbPath = dbPath || path.join(__dirname, 'exam.db');
         this.parser = new DocumentParser();
         this.init();
     }
@@ -42,6 +42,9 @@ class Database {
                 correct_answer TEXT NOT NULL,
                 marks INTEGER DEFAULT 1,
                 language TEXT DEFAULT 'english',
+                question_type TEXT DEFAULT 'mcq',
+                category TEXT DEFAULT 'general',
+                image_url TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`,
             
@@ -94,17 +97,101 @@ class Database {
                 FOREIGN KEY (candidate_id) REFERENCES candidates (id),
                 FOREIGN KEY (exam_session_id) REFERENCES exam_sessions (id),
                 UNIQUE(candidate_id, exam_session_id)
+            )`,
+
+            // These tables are deliberately independent of the legacy in-memory
+            // exam session model.  They provide an auditable, single-terminal
+            // security boundary without invalidating existing examinations.
+            `CREATE TABLE IF NOT EXISTS candidate_exam_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                candidate_army_number TEXT NOT NULL,
+                session_token_hash TEXT UNIQUE NOT NULL,
+                terminal_fingerprint TEXT NOT NULL,
+                ip_address TEXT,
+                status TEXT NOT NULL DEFAULT 'active',
+                issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                last_seen_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                released_at DATETIME,
+                submitted_at DATETIME
+            )`,
+            `CREATE UNIQUE INDEX IF NOT EXISTS one_active_candidate_session
+                ON candidate_exam_sessions(candidate_army_number) WHERE status = 'active'`,
+            `CREATE TABLE IF NOT EXISTS candidate_question_variants (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                presentation_question_id TEXT NOT NULL,
+                canonical_question_id TEXT NOT NULL,
+                question_order INTEGER NOT NULL,
+                option_map_json TEXT NOT NULL,
+                question_payload_json TEXT,
+                UNIQUE(session_id, presentation_question_id),
+                FOREIGN KEY (session_id) REFERENCES candidate_exam_sessions(id)
+            )`,
+            `CREATE TABLE IF NOT EXISTS security_violations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                violation_type TEXT NOT NULL,
+                source TEXT NOT NULL,
+                violation_count INTEGER NOT NULL,
+                details_json TEXT,
+                ip_address TEXT,
+                occurred_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (session_id) REFERENCES candidate_exam_sessions(id)
             )`
         ];
 
-        queries.forEach((query, index) => {
-            this.db.run(query, (err) => {
-                if (err) {
-                    console.error(`Error creating table ${index + 1}:`, err);
-                } else {
-                    console.log(`Table ${index + 1} created/verified successfully`);
+        // SQLite's default parallel mode can run a dependent partial index before
+        // its table exists on a fresh installation. Keep migrations ordered.
+        this.db.serialize(() => {
+            queries.forEach((query, index) => {
+                this.db.run(query, (err) => {
+                    if (err) {
+                        console.error(`Error creating table ${index + 1}:`, err);
+                    } else {
+                        console.log(`Table ${index + 1} created/verified successfully`);
+                        if (index === 1) {
+                            this.ensureQuestionColumns();
+                        }
+                    }
+                });
+            });
+            this.ensureVariantColumns();
+        });
+    }
+
+    ensureQuestionColumns() {
+        this.db.all('PRAGMA table_info(questions)', (err, columns) => {
+            if (err || !Array.isArray(columns)) return;
+            const existing = new Set(columns.map(col => col.name));
+            const migrations = [
+                { name: 'image_url', sql: 'ALTER TABLE questions ADD COLUMN image_url TEXT' },
+                { name: 'question_type', sql: "ALTER TABLE questions ADD COLUMN question_type TEXT DEFAULT 'mcq'" },
+                { name: 'category', sql: "ALTER TABLE questions ADD COLUMN category TEXT DEFAULT 'general'" }
+            ];
+            migrations.forEach(m => {
+                if (!existing.has(m.name)) {
+                    this.db.run(m.sql, (alterErr) => {
+                        if (alterErr) {
+                            console.warn(`Migration warning adding ${m.name}:`, alterErr.message);
+                        } else {
+                            console.log(`Migrated questions table: added ${m.name}`);
+                        }
+                    });
                 }
             });
+        });
+    }
+
+    // Existing deployments may already have this table, so keep the migration
+    // additive and preserve active-session answer mappings.
+    ensureVariantColumns() {
+        this.db.all('PRAGMA table_info(candidate_question_variants)', (err, columns) => {
+            if (err || !Array.isArray(columns)) return;
+            if (!columns.some(column => column.name === 'question_payload_json')) {
+                this.db.run('ALTER TABLE candidate_question_variants ADD COLUMN question_payload_json TEXT', alterErr => {
+                    if (alterErr) console.warn('Migration warning adding question_payload_json:', alterErr.message);
+                });
+            }
         });
     }
 
@@ -205,8 +292,8 @@ class Database {
                 console.log(`Parsed ${questions.length} questions, starting database insertion`);
 
                 const stmt = this.db.prepare(
-                    `INSERT OR REPLACE INTO questions (question_id, question_text, option_a, option_b, option_c, option_d, correct_answer, marks, language) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                    `INSERT OR REPLACE INTO questions (question_id, question_text, option_a, option_b, option_c, option_d, correct_answer, marks, language, question_type, category, image_url)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
                 );
 
                 let insertedCount = 0;
@@ -220,10 +307,11 @@ class Database {
                             C: q.options?.find(opt => opt.letter === 'C')?.text || '',
                             D: q.options?.find(opt => opt.letter === 'D')?.text || ''
                         };
+                        const imageUrl = q.imageUrl || (Array.isArray(q.images) && q.images[0]) || null;
 
                         await new Promise((resolveStmt, rejectStmt) => {
                             stmt.run([
-                                q.id || `Q${insertedCount + 1}`,
+                                String(q.id || `Q${insertedCount + 1}`),
                                 q.text,
                                 options.A,
                                 options.B,
@@ -231,7 +319,10 @@ class Database {
                                 options.D,
                                 q.correctAnswer,
                                 q.marks || 1,
-                                q.language || 'english'
+                                q.language || 'english',
+                                q.type || 'mcq',
+                                q.category || 'general',
+                                imageUrl
                             ], function(err) {
                                 if (err) {
                                     console.error(`Error inserting question ${q.id}:`, err);
@@ -293,10 +384,62 @@ class Database {
     async getAllQuestions() {
         return new Promise((resolve, reject) => {
             this.db.all(
-                "SELECT * FROM questions ORDER BY question_id",
+                "SELECT * FROM questions ORDER BY CAST(question_id AS INTEGER), question_id",
                 (err, rows) => {
                     if (err) reject(err);
                     else resolve(rows);
+                }
+            );
+        });
+    }
+
+    // Create or update a single question record
+    async upsertQuestion(q) {
+        return new Promise((resolve, reject) => {
+            const options = {
+                A: q.options?.find(opt => opt.letter === 'A')?.text || '',
+                B: q.options?.find(opt => opt.letter === 'B')?.text || '',
+                C: q.options?.find(opt => opt.letter === 'C')?.text || '',
+                D: q.options?.find(opt => opt.letter === 'D')?.text || ''
+            };
+            const imageUrl = q.imageUrl !== undefined
+                ? (q.imageUrl || null)
+                : ((Array.isArray(q.images) && q.images[0]) || null);
+
+            this.db.run(
+                `INSERT OR REPLACE INTO questions (question_id, question_text, option_a, option_b, option_c, option_d, correct_answer, marks, language, question_type, category, image_url)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    String(q.id),
+                    q.text || '',
+                    options.A,
+                    options.B,
+                    options.C,
+                    options.D,
+                    q.correctAnswer || 'A',
+                    Number(q.marks) || 1,
+                    q.language || 'english',
+                    q.type || 'mcq',
+                    q.category || 'general',
+                    imageUrl
+                ],
+                function(err) {
+                    if (err) reject(err);
+                    else resolve({ id: this.lastID, questionId: q.id, imageUrl });
+                }
+            );
+        });
+    }
+
+    // Delete a single question by question_id
+    async deleteQuestionById(questionId) {
+        return new Promise((resolve, reject) => {
+            this.db.run(
+                "DELETE FROM questions WHERE question_id = ?",
+                [String(questionId)],
+                function(err) {
+                    if (err) reject(err);
+                    else resolve({ deleted: this.changes });
                 }
             );
         });
@@ -314,6 +457,70 @@ class Database {
                 }
             );
         });
+    }
+
+    run(sql, params = []) {
+        return new Promise((resolve, reject) => this.db.run(sql, params, function(err) {
+            if (err) reject(err); else resolve({ id: this.lastID, changes: this.changes });
+        }));
+    }
+
+    get(sql, params = []) {
+        return new Promise((resolve, reject) => this.db.get(sql, params, (err, row) => err ? reject(err) : resolve(row)));
+    }
+
+    all(sql, params = []) {
+        return new Promise((resolve, reject) => this.db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows)));
+    }
+
+    async getActiveCandidateSession(armyNumber) {
+        return this.get("SELECT * FROM candidate_exam_sessions WHERE candidate_army_number = ? AND status = 'active'", [armyNumber]);
+    }
+
+    async createCandidateSession({ armyNumber, tokenHash, terminalFingerprint, ipAddress }) {
+        const result = await this.run(
+            `INSERT INTO candidate_exam_sessions (candidate_army_number, session_token_hash, terminal_fingerprint, ip_address)
+             VALUES (?, ?, ?, ?)`,
+            [armyNumber, tokenHash, terminalFingerprint, ipAddress]
+        );
+        return this.get('SELECT * FROM candidate_exam_sessions WHERE id = ?', [result.id]);
+    }
+
+    async getCandidateSessionByToken(tokenHash) {
+        return this.get('SELECT * FROM candidate_exam_sessions WHERE session_token_hash = ?', [tokenHash]);
+    }
+
+    async touchCandidateSession(sessionId) {
+        return this.run('UPDATE candidate_exam_sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE id = ?', [sessionId]);
+    }
+
+    async closeCandidateSession(sessionId, status) {
+        const timestampColumn = status === 'submitted' ? 'submitted_at' : 'released_at';
+        return this.run(`UPDATE candidate_exam_sessions SET status = ?, ${timestampColumn} = CURRENT_TIMESTAMP WHERE id = ?`, [status, sessionId]);
+    }
+
+    async saveQuestionVariant(sessionId, variant) {
+        return this.run(
+            `INSERT OR REPLACE INTO candidate_question_variants
+             (session_id, presentation_question_id, canonical_question_id, question_order, option_map_json, question_payload_json)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [sessionId, variant.presentationQuestionId, String(variant.canonicalQuestionId), variant.order, JSON.stringify(variant.optionMap), JSON.stringify(variant.questionPayload || null)]
+        );
+    }
+
+    async getQuestionVariant(sessionId, presentationQuestionId) {
+        return this.get(
+            'SELECT * FROM candidate_question_variants WHERE session_id = ? AND presentation_question_id = ?',
+            [sessionId, String(presentationQuestionId)]
+        );
+    }
+
+    async logViolation({ sessionId, type, source, count, details, ipAddress }) {
+        return this.run(
+            `INSERT INTO security_violations (session_id, violation_type, source, violation_count, details_json, ip_address)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [sessionId, type, source, count, JSON.stringify(details || {}), ipAddress]
+        );
     }
 
     // Save candidate answer

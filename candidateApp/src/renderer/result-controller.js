@@ -148,14 +148,14 @@ class ResultController {
         scoreText.textContent = `${percentage.toFixed(1)}%`;
         
         // Change color based on performance
-        let color = '#e74c3c'; // Red for low scores
+        let color = '#DC2626'; // Crimson for low scores
         if (percentage >= 75) {
-            color = '#27ae60'; // Green for high scores
+            color = '#16A34A'; // Emerald for high scores
         } else if (percentage >= 50) {
-            color = '#f39c12'; // Orange for medium scores
+            color = '#D97706'; // Amber for medium scores
         }
         
-        scoreCircle.style.background = `conic-gradient(${color} 0deg, ${color} ${angle}deg, rgba(255,255,255,0.2) ${angle}deg)`;
+        scoreCircle.style.background = `conic-gradient(${color} 0deg, ${color} ${angle}deg, #E2E8F0 ${angle}deg)`;
     }
     
     displayStatus(percentage) {
@@ -214,11 +214,16 @@ class ResultController {
         if (!timeInSeconds || timeInSeconds === 'N/A') {
             return 'N/A';
         }
-        
-        const hours = Math.floor(timeInSeconds / 3600);
-        const minutes = Math.floor((timeInSeconds % 3600) / 60);
-        const seconds = timeInSeconds % 60;
-        
+
+        const numeric = Number(timeInSeconds);
+        if (isNaN(numeric)) {
+            return String(timeInSeconds);
+        }
+
+        const hours = Math.floor(numeric / 3600);
+        const minutes = Math.floor((numeric % 3600) / 60);
+        const seconds = numeric % 60;
+
         if (hours > 0) {
             return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
         } else {

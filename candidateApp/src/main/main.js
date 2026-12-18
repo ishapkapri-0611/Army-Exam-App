@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
 const { io } = require('socket.io-client');
 const NetworkDiscovery = require('../../shared-lib/utils/network-discovery');
 
@@ -11,6 +13,22 @@ let serverInfo;
 let socket;
 let isExamActive = false;
 let autoSaveInterval;
+let candidateSession = null;
+
+function getTerminalFingerprint() {
+    const macs = Object.values(os.networkInterfaces()).flat()
+        .filter(Boolean).map(net => net.mac).filter(mac => mac && mac !== '00:00:00:00:00:00').sort();
+    return crypto.createHash('sha256').update(`${os.hostname()}|${macs.join(',')}|${app.getPath('userData')}`).digest('hex');
+}
+
+function setExamLockdown(locked) {
+    if (!mainWindow) return;
+    mainWindow.setContentProtection(locked);
+    mainWindow.setKiosk(locked);
+    mainWindow.setAlwaysOnTop(locked, 'screen-saver');
+    mainWindow.setMinimizable(!locked);
+    if (!locked) mainWindow.setAlwaysOnTop(false);
+}
 
 function createWindow() {
     // Get primary display size for fullscreen
@@ -33,7 +51,8 @@ function createWindow() {
             nodeIntegrationInSubFrames: false,
             spellcheck: false,
             enableWebSQL: false,
-            v8CacheOptions: 'code'
+            v8CacheOptions: 'code',
+            devTools: process.env.NODE_ENV === 'development'
         },
         icon: path.join(__dirname, '../../assets/icon.png'),
         title: 'Army Exam Candidate - Secure Browser',
@@ -49,6 +68,7 @@ function createWindow() {
         titleBarStyle: 'hidden',
         frame: false
     });
+    mainWindow.setContentProtection(true);
 
     // Enhanced security measures
     mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
@@ -93,7 +113,7 @@ function createWindow() {
                     "default-src 'self'; " +
                     "script-src 'self' 'unsafe-inline'; " +
                     "style-src 'self' 'unsafe-inline'; " +
-                    "img-src 'self' data:; " +
+                    "img-src 'self' data: http: https: blob:; " +
                     "connect-src 'self' ws: wss: http: https:; " +
                     "font-src 'self'; " +
                     "object-src 'none'; " +
@@ -123,7 +143,7 @@ function createWindow() {
     // Enhanced keyboard shortcut blocking
     mainWindow.webContents.on('before-input-event', (event, input) => {
         const blockedShortcuts = [
-            'F1', 'F3', 'F4', 'F5', 'F7', 'F11', 'F12', 
+            'F1', 'F3', 'F4', 'F5', 'F7', 'F11', 'F12', 'PrintScreen',
             'Ctrl+R', 'Ctrl+Shift+R', 'Ctrl+Shift+I', 'Ctrl+Shift+C',
             'Ctrl+U', 'Alt+Tab', 'Ctrl+Tab', 'Alt+F4', 'Ctrl+W',
             'Ctrl+N', 'Ctrl+T', 'Ctrl+Shift+N', 'Ctrl+H',
@@ -142,6 +162,10 @@ function createWindow() {
                 severity: 'MEDIUM'
             });
         }
+    });
+
+    mainWindow.on('blur', () => {
+        if (isExamActive) mainWindow.webContents.send('native-focus-lost', { source: 'electron-window' });
     });
 
     // Prevent drag and drop
@@ -273,7 +297,8 @@ ipcMain.handle('candidate-login', async (event, loginData) => {
             },
             body: JSON.stringify({
                 armyNumber: loginData.armyNumber,
-                password: '' // No password required for candidates
+                password: '', // No password required for candidates
+                terminalFingerprint: getTerminalFingerprint()
             }),
             timeout: 10000 // 10 second timeout
         });
@@ -288,6 +313,7 @@ ipcMain.handle('candidate-login', async (event, loginData) => {
             console.log('Candidate login successful:', result.candidate.name);
             
             // Establish WebSocket connection after successful login
+            candidateSession = { token: result.sessionToken, terminalFingerprint: getTerminalFingerprint(), candidateId: result.candidate.armyNumber };
             await setupWebSocketConnection(loginData.serverInfo, result.candidate);
             
             // Log successful login
@@ -349,7 +375,9 @@ async function setupWebSocketConnection(serverInfo, candidate) {
             
             socket.emit('candidate-join', { 
                 candidateId: candidate.armyNumber,
-                candidateData: candidate 
+                candidateData: candidate,
+                sessionToken: candidateSession?.token,
+                terminalFingerprint: candidateSession?.terminalFingerprint
             });
 
             logSecurityEvent({
@@ -362,6 +390,7 @@ async function setupWebSocketConnection(serverInfo, candidate) {
         socket.on('exam-start', (examData) => {
             console.log('Exam start event received from server');
             isExamActive = true;
+            setExamLockdown(true);
             
             // Start auto-save functionality
             startAutoSave();
@@ -387,6 +416,7 @@ async function setupWebSocketConnection(serverInfo, candidate) {
         socket.on('exam-stopped', (data) => {
             console.log('Exam stopped event received');
             isExamActive = false;
+            setExamLockdown(false);
             cleanupResources();
             
             mainWindow.webContents.send('exam-stopped', data);
@@ -410,6 +440,13 @@ async function setupWebSocketConnection(serverInfo, candidate) {
             
             // Notify renderer
             mainWindow.webContents.send('server-disconnected', { reason });
+        });
+
+        socket.on('session-rejected', (data) => mainWindow.webContents.send('session-rejected', data));
+        socket.on('session-released', (data) => {
+            isExamActive = false;
+            setExamLockdown(false);
+            mainWindow.webContents.send('session-released', data);
         });
 
         socket.on('connect_error', (error) => {
@@ -452,7 +489,8 @@ ipcMain.handle('submit-answer', async (event, { candidateId, questionId, answer,
             candidateId: candidateId,
             questionId: questionId,
             answer: answer,
-            timestamp: timestamp || new Date()
+            timestamp: timestamp || new Date(),
+            sessionToken: candidateSession?.token
         });
 
         return { success: true };
@@ -479,6 +517,8 @@ ipcMain.handle('submit-exam', async (event, { examData, serverInfo: clientServer
             return { success: false, error: 'Missing or invalid answers data for submission' };
         }
 
+        examData.sessionToken = candidateSession?.token;
+        examData.terminalFingerprint = candidateSession?.terminalFingerprint;
         const response = await fetch(`http://${clientServerInfo.ip}:${clientServerInfo.port}/api/submit-exam`, {
             method: 'POST',
             headers: {
@@ -497,6 +537,7 @@ ipcMain.handle('submit-exam', async (event, { examData, serverInfo: clientServer
         if (result.success) {
             console.log('Exam submitted successfully');
             isExamActive = false;
+            setExamLockdown(false);
             cleanupResources();
             
             logSecurityEvent({
@@ -523,6 +564,15 @@ ipcMain.handle('submit-exam', async (event, { examData, serverInfo: clientServer
 
 ipcMain.handle('log-security-event', (event, securityEvent) => {
     return logSecurityEvent(securityEvent);
+});
+
+ipcMain.handle('report-violation', async (event, violation) => {
+    if (!serverInfo || !candidateSession) return { success: false, error: 'No active secure session.' };
+    const response = await fetch(`http://${serverInfo.ip}:${serverInfo.port}/api/violations`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...violation, candidateId: candidateSession.candidateId, sessionToken: candidateSession.token, terminalFingerprint: candidateSession.terminalFingerprint })
+    });
+    return response.json();
 });
 
 ipcMain.handle('auto-save-answers', (event, answers) => {
@@ -586,6 +636,10 @@ ipcMain.on('close-app', () => {
 
 ipcMain.on('emergency-exit', () => {
     console.log('Emergency exit requested');
+    if (isExamActive) {
+        logSecurityEvent({ type: 'EMERGENCY_EXIT_BLOCKED', details: 'Exit denied while a secure exam session is active', severity: 'CRITICAL' });
+        return;
+    }
     
     logSecurityEvent({
         type: 'EMERGENCY_EXIT',
@@ -623,7 +677,6 @@ if (!gotTheLock) {
 app.commandLine.appendSwitch('disable-http-cache');
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 app.commandLine.appendSwitch('disable-software-rasterizer');
-app.commandLine.appendSwitch('no-sandbox');
 
 // Application event handlers
 app.whenReady().then(() => {
@@ -650,27 +703,17 @@ app.on('before-quit', (event) => {
     console.log('Application quitting initiated');
     
     if (isExamActive) {
-        // Prevent quitting during active exam without confirmation
+        // A candidate cannot self-authorise an exit while an exam is active.
+        // The invigilator's Release Session action cleanly unlocks the terminal.
         event.preventDefault();
         
         dialog.showMessageBox(mainWindow, {
             type: 'warning',
             title: 'Exam in Progress',
-            message: 'An exam is currently in progress. Are you sure you want to quit?',
-            detail: 'Quitting during an exam may result in lost work and security violations.',
-            buttons: ['Cancel', 'Quit Anyway'],
-            defaultId: 0,
-            cancelId: 0
-        }).then((result) => {
-            if (result.response === 1) {
-                logSecurityEvent({
-                    type: 'FORCED_QUIT_DURING_EXAM',
-                    details: 'User forced quit during active exam',
-                    severity: 'CRITICAL'
-                });
-                cleanupResources();
-                app.exit(0);
-            }
+            message: 'Exam session remains locked.',
+            detail: 'Contact the invigilator to release this terminal. Your saved responses remain protected.',
+            buttons: ['OK'],
+            defaultId: 0
         });
     }
 });

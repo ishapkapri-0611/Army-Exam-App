@@ -255,11 +255,34 @@ ipcMain.handle('start-server', async (event, port = 9611) => {
             };
         }
 
-        serverInstance = new Server(port);
+        // __dirname resolves inside app.asar in a packaged Electron build. Keep
+        // all mutable server state outside the archive so SQLite, uploads and
+        // JSON persistence have real filesystem paths.
+        const serverStateDir = path.join(app.getPath('userData'), 'exam-server');
+        const serverDataDir = path.join(serverStateDir, 'data');
+        const serverUploadsDir = path.join(serverStateDir, 'uploads');
+        const serverResultsDir = path.join(serverStateDir, 'results');
+        fs.mkdirSync(serverDataDir, { recursive: true });
+        fs.mkdirSync(serverUploadsDir, { recursive: true });
+        fs.mkdirSync(serverResultsDir, { recursive: true });
+
+        serverInstance = new Server(port, {
+            dataDir: serverDataDir,
+            uploadsDir: serverUploadsDir,
+            answersFilePath: path.join(serverResultsDir, 'all_answers.json'),
+            dbPath: path.join(serverStateDir, 'exam.db'),
+            onQuestionsChanged: (qs) => {
+                uploadedQuestions = Array.isArray(qs) ? qs : [];
+            }
+        });
         networkDiscovery = new NetworkDiscovery();
         
         await serverInstance.start();
         await networkDiscovery.startBroadcasting(port);
+
+        if (uploadedQuestions.length === 0 && serverInstance.examData.questions.length > 0) {
+            uploadedQuestions = serverInstance.examData.questions;
+        }
         
         // Send uploaded data to server if available
         if (uploadedUsers.length > 0) {
@@ -540,6 +563,12 @@ ipcMain.handle('upload-questions-file', async (event) => {
             
             // Store globally
             uploadedQuestions = questions;
+
+            // Sync with running server if active
+            if (serverInstance && serverInstance.isRunning) {
+                serverInstance.examData.questions = questions;
+                serverInstance.persistQuestionsToDisk();
+            }
             
             // Calculate total marks
             const totalMarks = questions.reduce((sum, q) => sum + q.marks, 0);
@@ -580,15 +609,19 @@ ipcMain.handle('start-exam', async (event, examData) => {
             return { success: false, error: 'Server is not running.' };
         }
 
+        if (uploadedQuestions.length === 0 && serverInstance.examData.questions.length > 0) {
+            uploadedQuestions = serverInstance.examData.questions;
+        }
+
         if (uploadedQuestions.length === 0) {
-            throw new Error('No questions available to start the exam. Please upload questions first.');
+            throw new Error('No questions available to start the exam. Please upload or add questions first.');
         }
 
         console.log(`🚀 Starting exam with ${uploadedQuestions.length} questions`);
         console.log('Questions:', uploadedQuestions.map(q => `Q${q.id}: ${q.text.substring(0, 30)}...`));
 
         // The server now handles broadcasting internally via startExam
-        serverInstance.startExam(uploadedQuestions, examData.duration);
+        await serverInstance.startExam(uploadedQuestions, examData.duration);
 
         logger.info('Exam started', {
             questionCount: uploadedQuestions.length,

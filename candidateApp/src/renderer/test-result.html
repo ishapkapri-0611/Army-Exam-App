@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Result Display</title>
+</head>
+<body>
+    <h1>Testing Result Display</h1>
+    <button onclick="testResultDisplay()">Test Result Display</button>
+    <div id="output"></div>
+
+    <script>
+        function testResultDisplay() {
+            // Simulate candidate info
+            const candidateInfo = {
+                armyNumber: "JC543031A",
+                name: "Test Candidate",
+                rank: "Sepoy",
+                unit: "1 PARA"
+            };
+            
+            // Simulate exam result
+            const examResult = {
+                armyNumber: "JC543031A",
+                name: "Test Candidate",
+                rank: "Sepoy",
+                unit: "1 PARA",
+                score: 16,
+                totalMarks: 20,
+                totalQuestions: 5,
+                percentage: 80.00,
+                status: "PASS",
+                submittedAt: new Date().toISOString(),
+                timeTaken: "25:30"
+            };
+            
+            // Store in localStorage
+            localStorage.setItem('candidateInfo', JSON.stringify(candidateInfo));
+            localStorage.setItem('examResult', JSON.stringify(examResult));
+            
+            // Redirect to result page
+            window.location.href = 'result-page.html';
+        }
+    </script>
+</body>
+</html>

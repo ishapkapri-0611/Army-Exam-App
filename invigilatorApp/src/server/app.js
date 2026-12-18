@@ -3,9 +3,16 @@ const http = require('http');
 const socketIo = require('socket.io');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const Database = require('./database');
+const {
+    parseMultipartFormData,
+    optimizeAndSaveImage,
+    deleteLocalQuestionImage
+} = require('./upload-helper');
 
 class ExamServer {
-    constructor(port = 9611) {
+    constructor(port = 9611, options = {}) {
         this.port = port;
         this.isRunning = false;
         this.startTime = null;
@@ -14,11 +21,12 @@ class ExamServer {
         this.io = socketIo(this.server, {
             cors: {
                 origin: "*",
-                methods: ["GET", "POST"]
+                methods: ["GET", "POST", "PUT", "DELETE"]
             }
         });
 
         this.connectedCandidates = new Map();
+        this.sessionSecret = crypto.randomBytes(32);
         this.examData = {
             users: [],
             questions: [],
@@ -26,8 +34,30 @@ class ExamServer {
             startTime: null,
             duration: 60
         };
-        this.answersFilePath = path.join(__dirname, '../../results/all_answers.json');
-        this.dataDir = path.join(__dirname, 'data');
+        const os = require('os');
+        const asarSafeFallback = __dirname.includes('.asar')
+            ? path.join(os.tmpdir(), 'army-exam-server')
+            : null;
+        this.answersFilePath = options.answersFilePath || (asarSafeFallback
+            ? path.join(asarSafeFallback, 'results', 'all_answers.json')
+            : path.join(__dirname, '../../results/all_answers.json'));
+        this.dataDir = options.dataDir || (asarSafeFallback
+            ? path.join(asarSafeFallback, 'data')
+            : path.join(__dirname, 'data'));
+        this.uploadsDir = options.uploadsDir || (asarSafeFallback
+            ? path.join(asarSafeFallback, 'uploads')
+            : path.join(__dirname, 'uploads'));
+        this.questionUploadsDir = path.join(this.uploadsDir, 'questions');
+        this.onQuestionsChanged = options.onQuestionsChanged || null;
+        this.db = options.db || new Database(options.dbPath);
+
+        const answersDirectory = path.dirname(this.answersFilePath);
+        if (!fs.existsSync(answersDirectory)) {
+            fs.mkdirSync(answersDirectory, { recursive: true });
+        }
+        if (!fs.existsSync(this.questionUploadsDir)) {
+            fs.mkdirSync(this.questionUploadsDir, { recursive: true });
+        }
 
         // Defer heavy initialization until server actually starts
         this.setupMiddleware();
@@ -91,12 +121,199 @@ class ExamServer {
     }
 
     setupMiddleware() {
+        this.app.use((req, res, next) => {
+            res.header('Access-Control-Allow-Origin', '*');
+            res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+            res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+            if (req.method === 'OPTIONS') {
+                return res.sendStatus(204);
+            }
+            next();
+        });
         this.app.use(express.json({ limit: '10mb' }));
         this.app.use(express.urlencoded({ extended: true }));
+        this.app.use('/uploads', express.static(this.uploadsDir, { maxAge: '1d' }));
+        this.app.use('/uploads', (req, res) => {
+            console.warn(`⚠️ [Uploads] 404 Not Found: ${req.originalUrl} (served from ${this.uploadsDir})`);
+            res.status(404).json({ success: false, error: 'Image not found', path: req.originalUrl });
+        });
         this.app.use(express.static(path.join(__dirname, '../../public')));
     }
 
+    persistQuestionsToDisk() {
+        try {
+            if (!fs.existsSync(this.dataDir)) {
+                fs.mkdirSync(this.dataDir, { recursive: true });
+            }
+            const questionsFilePath = path.join(this.dataDir, 'questions.json');
+            fs.writeFileSync(questionsFilePath, JSON.stringify(this.examData.questions, null, 2));
+            if (typeof this.onQuestionsChanged === 'function') {
+                this.onQuestionsChanged(this.examData.questions);
+            }
+        } catch (err) {
+            console.error('❌ Error persisting questions:', err.message);
+        }
+    }
+
+    buildQuestionFromPayload(fields, existingQuestion = null) {
+        const type = (fields.type || fields.question_type || existingQuestion?.type || 'mcq').toLowerCase() === 'truefalse'
+            ? 'truefalse'
+            : 'mcq';
+
+        const text = String(fields.text ?? fields.question_text ?? existingQuestion?.text ?? '').trim();
+        if (!text) {
+            const err = new Error('Question text is required.');
+            err.statusCode = 400;
+            throw err;
+        }
+
+        let options = [];
+        if (fields.options) {
+            const parsedOpts = typeof fields.options === 'string' ? JSON.parse(fields.options) : fields.options;
+            if (Array.isArray(parsedOpts)) {
+                options = parsedOpts.map(opt => ({
+                    letter: String(opt.letter || '').toUpperCase(),
+                    text: String(opt.text || '').trim(),
+                    isCorrect: false
+                })).filter(opt => opt.letter && opt.text);
+            }
+        } else if (type === 'truefalse') {
+            options = [
+                { letter: 'A', text: String(fields.optionA || fields.option_a || 'True').trim() || 'True', isCorrect: false },
+                { letter: 'B', text: String(fields.optionB || fields.option_b || 'False').trim() || 'False', isCorrect: false }
+            ];
+        } else {
+            const rawOpts = [
+                { letter: 'A', text: fields.optionA ?? fields.option_a ?? existingQuestion?.options?.find(o => o.letter === 'A')?.text ?? '' },
+                { letter: 'B', text: fields.optionB ?? fields.option_b ?? existingQuestion?.options?.find(o => o.letter === 'B')?.text ?? '' },
+                { letter: 'C', text: fields.optionC ?? fields.option_c ?? existingQuestion?.options?.find(o => o.letter === 'C')?.text ?? '' },
+                { letter: 'D', text: fields.optionD ?? fields.option_d ?? existingQuestion?.options?.find(o => o.letter === 'D')?.text ?? '' }
+            ];
+            options = rawOpts
+                .map(o => ({ letter: o.letter, text: String(o.text).trim(), isCorrect: false }))
+                .filter(o => o.text.length > 0);
+        }
+
+        if (options.length < 2) {
+            const err = new Error('At least 2 options are required.');
+            err.statusCode = 400;
+            throw err;
+        }
+
+        let correctAnswer = String(fields.correctAnswer ?? fields.correct_answer ?? existingQuestion?.correctAnswer ?? 'A').trim().toUpperCase();
+        if (correctAnswer === 'TRUE') correctAnswer = 'A';
+        if (correctAnswer === 'FALSE') correctAnswer = 'B';
+
+        if (!options.some(o => o.letter === correctAnswer)) {
+            correctAnswer = options[0].letter;
+        }
+        options.forEach(o => {
+            o.isCorrect = o.letter === correctAnswer;
+        });
+
+        const marks = Math.max(1, parseInt(fields.marks ?? existingQuestion?.marks ?? 1, 10) || 1);
+        const category = String(fields.category ?? existingQuestion?.category ?? 'general').trim() || 'general';
+        const language = /[\u0900-\u097F]/.test(text) ? 'hindi' : (fields.language || existingQuestion?.language || 'english');
+
+        return {
+            id: existingQuestion ? existingQuestion.id : (this.examData.questions.reduce((max, q) => Math.max(max, Number(q.id) || 0), 0) + 1),
+            text,
+            type,
+            options,
+            correctAnswer,
+            marks,
+            category,
+            language,
+            imageUrl: existingQuestion?.imageUrl || existingQuestion?.image_url || null,
+            images: existingQuestion?.images ? [...existingQuestion.images] : []
+        };
+    }
+
+    async parseQuestionRequest(req) {
+        const ct = (req.headers['content-type'] || '').toLowerCase();
+        if (ct.includes('multipart/form-data')) {
+            return await parseMultipartFormData(req);
+        }
+        return { fields: req.body || {}, files: {} };
+    }
+
+    getRequestIp(req) {
+        return String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || '').split(',')[0].trim();
+    }
+
+    isLocalAdminRequest(req) {
+        const ip = this.getRequestIp(req).replace('::ffff:', '');
+        return ip === '127.0.0.1' || ip === '::1';
+    }
+
+    hashSessionToken(token) {
+        return crypto.createHash('sha256').update(token).digest('hex');
+    }
+
+    deterministicShuffle(items, seedMaterial) {
+        const keyed = items.map((item, index) => ({
+            item,
+            key: crypto.createHmac('sha256', this.sessionSecret).update(`${seedMaterial}:${index}`).digest('hex')
+        }));
+        return keyed.sort((a, b) => a.key.localeCompare(b.key)).map(entry => entry.item);
+    }
+
+    async buildCandidateExamPayload(session, candidateId) {
+        const questions = this.deterministicShuffle(this.examData.questions, `${session.session_token_hash}:${candidateId}:questions`);
+        const safeQuestions = [];
+        for (let order = 0; order < questions.length; order++) {
+            const canonical = questions[order];
+            const originalOptions = Array.isArray(canonical.options) ? canonical.options : [];
+            const shuffledOptions = this.deterministicShuffle(originalOptions, `${session.session_token_hash}:${canonical.id}:options`);
+            const labels = ['A', 'B', 'C', 'D'];
+            const optionMap = {};
+            const options = shuffledOptions.map((option, index) => {
+                const presentationLetter = labels[index] || String(index + 1);
+                optionMap[presentationLetter] = option.letter;
+                return { letter: presentationLetter, text: option.text, image: option.image };
+            });
+            const presentationQuestionId = `q-${order + 1}-${crypto.createHmac('sha256', this.sessionSecret).update(`${session.id}:${canonical.id}`).digest('hex').slice(0, 12)}`;
+            // Explicitly construct rather than clone: no answer-key field can
+            // leak. Keep display media from JSON and SQLite sources.
+            const safeQuestion = {
+                id: presentationQuestionId,
+                text: canonical.text || canonical.question_text || '',
+                type: canonical.type || canonical.question_type || 'mcq',
+                options,
+                marks: Number(canonical.marks) || 1,
+                category: canonical.category || 'general',
+                language: canonical.language || 'english',
+                imageUrl: canonical.imageUrl || canonical.image_url || null,
+                images: Array.isArray(canonical.images) ? canonical.images : []
+            };
+            await this.db.saveQuestionVariant(session.id, {
+                presentationQuestionId,
+                canonicalQuestionId: canonical.id,
+                order,
+                optionMap,
+                questionPayload: safeQuestion
+            });
+            safeQuestions.push(safeQuestion);
+        }
+        return { questions: safeQuestions, duration: this.examData.duration, startTime: this.examData.startTime, serverTime: new Date() };
+    }
+
+    async validateCandidateSession({ token, candidateId, terminalFingerprint, ipAddress }) {
+        if (!token || !candidateId || !terminalFingerprint) return null;
+        const session = await this.db.getCandidateSessionByToken(this.hashSessionToken(token));
+        if (!session || session.status !== 'active' || session.candidate_army_number !== candidateId || session.terminal_fingerprint !== terminalFingerprint) return null;
+        // IP is retained as an audit signal. Do not reject a DHCP address change mid-exam.
+        await this.db.touchCandidateSession(session.id);
+        return session;
+    }
+
     setupRoutes() {
+        // Diagnostic views include answer keys and must never be reachable from
+        // candidate terminals on the LAN.
+        this.app.use('/api/debug', (req, res, next) => {
+            if (!this.isLocalAdminRequest(req)) return res.status(403).json({ success: false, error: 'Local invigilator access is required.' });
+            next();
+        });
         // Health check endpoint
         this.app.get('/api/health', (req, res) => {
             res.json({
@@ -129,9 +346,9 @@ class ExamServer {
         });
 
         // Authentication endpoint
-        this.app.post('/api/login', (req, res) => {
+        this.app.post('/api/login', async (req, res) => {
             try {
-                const { armyNumber, password } = req.body;
+                const { armyNumber, password, terminalFingerprint } = req.body;
                 console.log('Login attempt:', { armyNumber });
                 if (armyNumber === 'admin' && password === 'admin@0611') {
                     return res.json({
@@ -154,6 +371,21 @@ class ExamServer {
                 console.log('Current users in examData:', this.examData.users);
                 const candidate = this.examData.users.find(user => user.armyNumber === armyNumber);
                 if (candidate) {
+                    if (!terminalFingerprint || !/^[a-f0-9]{32,128}$/i.test(terminalFingerprint)) {
+                        return res.status(400).json({ success: false, error: 'Secure terminal identity is required.' });
+                    }
+                    const existing = await this.db.getActiveCandidateSession(armyNumber);
+                    if (existing) {
+                        return res.status(409).json({ success: false, error: 'This Army Number is already active on another terminal. Ask the invigilator to release the session if the terminal failed.' });
+                    }
+                    const sessionToken = crypto.randomBytes(32).toString('base64url');
+                    const session = await this.db.createCandidateSession({
+                        armyNumber,
+                        tokenHash: this.hashSessionToken(sessionToken),
+                        terminalFingerprint,
+                        ipAddress: this.getRequestIp(req)
+                    });
+                    const examData = await this.buildCandidateExamPayload(session, armyNumber);
                     return res.json({
                         success: true,
                         role: 'candidate',
@@ -163,13 +395,8 @@ class ExamServer {
                             rank: candidate.rank,
                             unit: candidate.unit
                         },
-                        examData: {
-                            questions: this.examData.questions,
-                            duration: this.examData.duration,
-                            startTime: this.examData.startTime,
-                            serverTime: new Date(),
-                            isExamActive: !!this.examData.startTime
-                        }
+                        sessionToken,
+                        examData: { ...examData, isExamActive: !!this.examData.startTime }
                     });
                 }
                 res.json({
@@ -183,6 +410,46 @@ class ExamServer {
                     error: 'Internal server error'
                 });
             }
+        });
+
+        this.app.post('/api/violations', async (req, res) => {
+            try {
+                const { candidateId, sessionToken, terminalFingerprint, type, source, count, details } = req.body || {};
+                const session = await this.validateCandidateSession({ token: sessionToken, candidateId, terminalFingerprint, ipAddress: this.getRequestIp(req) });
+                if (!session) return res.status(401).json({ success: false, error: 'Invalid or released exam session.' });
+                await this.db.logViolation({ sessionId: session.id, type: String(type || 'UNKNOWN'), source: String(source || 'renderer'), count: Number(count) || 1, details, ipAddress: this.getRequestIp(req) });
+                this.io.to('invigilators').emit('security-alert', { candidateId, type, source, count, details, timestamp: new Date() });
+                res.json({ success: true });
+            } catch (error) { res.status(500).json({ success: false, error: error.message }); }
+        });
+
+        this.app.post('/api/admin/release-session/:armyNumber', async (req, res) => {
+            try {
+                if (!this.isLocalAdminRequest(req)) return res.status(403).json({ success: false, error: 'Invigilator access is required.' });
+                const session = await this.db.getActiveCandidateSession(req.params.armyNumber);
+                if (!session) return res.status(404).json({ success: false, error: 'No active session found for this Army Number.' });
+                await this.db.closeCandidateSession(session.id, 'released');
+                for (const [socketId, candidate] of this.connectedCandidates) {
+                    if (candidate.sessionId === session.id) {
+                        this.io.to(socketId).emit('session-released', { message: 'Your session was released by the invigilator.' });
+                        this.connectedCandidates.delete(socketId);
+                    }
+                }
+                this.io.to('invigilators').emit('candidate-session-released', { candidateId: req.params.armyNumber, timestamp: new Date() });
+                res.json({ success: true });
+            } catch (error) { res.status(500).json({ success: false, error: error.message }); }
+        });
+
+        this.app.get('/api/admin/active-sessions', async (req, res) => {
+            try {
+                if (!this.isLocalAdminRequest(req)) return res.status(403).json({ success: false, error: 'Invigilator access is required.' });
+                const sessions = await this.db.all("SELECT candidate_army_number, ip_address, issued_at, last_seen_at FROM candidate_exam_sessions WHERE status = 'active' ORDER BY issued_at DESC");
+                res.json({ success: true, sessions: sessions.map(session => {
+                    const candidate = this.examData.users.find(user => user.armyNumber === session.candidate_army_number) || {};
+                    const answers = Array.from(this.examData.answers.values()).filter(answer => answer.candidateId === session.candidate_army_number);
+                    return { armyNumber: session.candidate_army_number, name: candidate.name || 'Candidate', rank: candidate.rank, unit: candidate.unit, answersCount: answers.length, totalQuestions: this.examData.questions.length, ipAddress: session.ip_address, issuedAt: session.issued_at, lastSeenAt: session.last_seen_at };
+                }) });
+            } catch (error) { res.status(500).json({ success: false, error: error.message }); }
         });
 
         // Get server status
@@ -235,9 +502,8 @@ class ExamServer {
                     });
 
                     // Save to disk for persistence
-                    const questionsFilePath = path.join(this.dataDir, 'questions.json');
-                    fs.writeFileSync(questionsFilePath, JSON.stringify(questions, null, 2));
-                    console.log(`✅ Questions saved to disk: ${questionsFilePath}`);
+                    this.persistQuestionsToDisk();
+                    Promise.all(questions.map(q => this.db.upsertQuestion(q).catch(() => {}))).catch(() => {});
 
                     const totalMarks = questions.reduce((sum, q) => sum + (q.marks || 0), 0);
                     console.log(`📊 Total marks: ${totalMarks}`);
@@ -250,8 +516,134 @@ class ExamServer {
             }
         });
 
+        // List all questions
+        this.app.get('/api/questions', (req, res) => {
+            try {
+                if (!this.isLocalAdminRequest(req)) {
+                    return res.status(403).json({ success: false, error: 'Question authoring data is available only to the local invigilator.' });
+                }
+                const totalMarks = this.examData.questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+                res.json({
+                    success: true,
+                    questions: this.examData.questions,
+                    count: this.examData.questions.length,
+                    totalMarks
+                });
+            } catch (error) {
+                res.status(500).json({ success: false, error: error.message });
+            }
+        });
+
+        // Create a question (supports multipart/form-data image upload up to 5MB or JSON)
+        this.app.post('/api/questions', async (req, res) => {
+            try {
+                const { fields, files } = await this.parseQuestionRequest(req);
+                const newQuestion = this.buildQuestionFromPayload(fields, null);
+
+                if (files.image) {
+                    const saved = optimizeAndSaveImage(files.image, this.questionUploadsDir);
+                    newQuestion.imageUrl = saved.imageUrl;
+                    newQuestion.images = [];
+                } else if (fields.imageUrl) {
+                    newQuestion.imageUrl = String(fields.imageUrl).trim() || null;
+                }
+
+                this.examData.questions.push(newQuestion);
+                this.persistQuestionsToDisk();
+                await this.db.upsertQuestion(newQuestion).catch(err => console.warn('DB upsert warning:', err.message));
+
+                const totalMarks = this.examData.questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+                res.status(201).json({
+                    success: true,
+                    question: newQuestion,
+                    count: this.examData.questions.length,
+                    totalMarks
+                });
+            } catch (error) {
+                const status = error.statusCode || 500;
+                res.status(status).json({ success: false, error: error.message });
+            }
+        });
+
+        // Update an existing question (supports replacing or removing image)
+        this.app.put('/api/questions/:id', async (req, res) => {
+            try {
+                const targetId = String(req.params.id);
+                const idx = this.examData.questions.findIndex(q => String(q.id) === targetId);
+                if (idx === -1) {
+                    return res.status(404).json({ success: false, error: 'Question not found' });
+                }
+
+                const existing = this.examData.questions[idx];
+                const { fields, files } = await this.parseQuestionRequest(req);
+                const updated = this.buildQuestionFromPayload(fields, existing);
+
+                const shouldRemoveImage = fields.removeImage === 'true' || fields.removeImage === true;
+
+                if (files.image) {
+                    if (existing.imageUrl) {
+                        deleteLocalQuestionImage(existing.imageUrl, this.questionUploadsDir);
+                    }
+                    const saved = optimizeAndSaveImage(files.image, this.questionUploadsDir);
+                    updated.imageUrl = saved.imageUrl;
+                    updated.images = [];
+                } else if (shouldRemoveImage) {
+                    if (existing.imageUrl) {
+                        deleteLocalQuestionImage(existing.imageUrl, this.questionUploadsDir);
+                    }
+                    updated.imageUrl = null;
+                    updated.images = [];
+                } else if (fields.imageUrl !== undefined) {
+                    updated.imageUrl = String(fields.imageUrl || '').trim() || null;
+                }
+
+                this.examData.questions[idx] = updated;
+                this.persistQuestionsToDisk();
+                await this.db.upsertQuestion(updated).catch(err => console.warn('DB upsert warning:', err.message));
+
+                const totalMarks = this.examData.questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+                res.json({
+                    success: true,
+                    question: updated,
+                    count: this.examData.questions.length,
+                    totalMarks
+                });
+            } catch (error) {
+                const status = error.statusCode || 500;
+                res.status(status).json({ success: false, error: error.message });
+            }
+        });
+
+        // Delete a question
+        this.app.delete('/api/questions/:id', async (req, res) => {
+            try {
+                const targetId = String(req.params.id);
+                const idx = this.examData.questions.findIndex(q => String(q.id) === targetId);
+                if (idx === -1) {
+                    return res.status(404).json({ success: false, error: 'Question not found' });
+                }
+
+                const [removed] = this.examData.questions.splice(idx, 1);
+                if (removed && removed.imageUrl) {
+                    deleteLocalQuestionImage(removed.imageUrl, this.questionUploadsDir);
+                }
+
+                this.persistQuestionsToDisk();
+                await this.db.deleteQuestionById(targetId).catch(err => console.warn('DB delete warning:', err.message));
+
+                const totalMarks = this.examData.questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+                res.json({
+                    success: true,
+                    count: this.examData.questions.length,
+                    totalMarks
+                });
+            } catch (error) {
+                res.status(500).json({ success: false, error: error.message });
+            }
+        });
+
         // Enhanced /api/submit-exam with flexible data handling
-        this.app.post('/api/submit-exam', (req, res) => {
+        this.app.post('/api/submit-exam', async (req, res) => {
             console.log('--- /api/submit-exam called ---');
             console.log('Questions loaded in examData:', this.examData.questions ? this.examData.questions.length : 0);
             console.log('Received body:', JSON.stringify(req.body, null, 2));
@@ -278,6 +670,16 @@ class ExamServer {
                         success: false,
                         error: 'Answers are required for submission'
                     });
+                }
+
+                const session = await this.validateCandidateSession({
+                    token: examData.sessionToken || req.headers['x-exam-session-token'],
+                    candidateId: armyNumber,
+                    terminalFingerprint: examData.terminalFingerprint || req.headers['x-terminal-fingerprint'],
+                    ipAddress: this.getRequestIp(req)
+                });
+                if (!session) {
+                    return res.status(401).json({ success: false, error: 'Invalid, released, or unbound exam session.' });
                 }
 
                 // Handle different answer formats
@@ -308,6 +710,22 @@ class ExamServer {
                         success: false,
                         error: 'No valid answers found in submission'
                     });
+                }
+
+                // Translate opaque presentation IDs and shuffled letters to the
+                // canonical IDs/options before the legacy scoring pipeline sees them.
+                const canonicalAnswers = [];
+                for (const [presentationQuestionId, presentedAnswer] of answersToProcess) {
+                    const variant = await this.db.getQuestionVariant(session.id, presentationQuestionId);
+                    if (!variant) continue;
+                    const optionMap = JSON.parse(variant.option_map_json);
+                    const canonicalQuestionId = Number(variant.canonical_question_id);
+                    if (!Number.isInteger(canonicalQuestionId) || !optionMap[presentedAnswer]) continue;
+                    canonicalAnswers.push([canonicalQuestionId - 1, optionMap[presentedAnswer]]);
+                }
+                answersToProcess = canonicalAnswers;
+                if (answersToProcess.length === 0) {
+                    return res.status(400).json({ success: false, error: 'No valid answers matched this secured exam variant.' });
                 }
 
                 // Store answers in the in-memory map
@@ -373,6 +791,7 @@ class ExamServer {
                     candidateId: armyNumber,
                     result: individualResult
                 });
+                await this.db.closeCandidateSession(session.id, 'submitted');
             } catch (error) {
                 console.error('❌ Exam submission error:', error);
                 console.error('Error stack:', error.stack);
@@ -592,8 +1011,13 @@ class ExamServer {
             });
 
             // Candidate joins exam
-            socket.on('candidate-join', (data) => {
-                const { candidateId, candidateData } = data;
+            socket.on('candidate-join', async (data) => {
+                const { candidateId, candidateData, sessionToken, terminalFingerprint } = data || {};
+                const session = await this.validateCandidateSession({ token: sessionToken, candidateId, terminalFingerprint, ipAddress: socket.handshake.address });
+                if (!session) {
+                    socket.emit('session-rejected', { message: 'Invalid, released, or duplicate exam session.' });
+                    return socket.disconnect(true);
+                }
 
                 this.connectedCandidates.set(socket.id, {
                     candidateId: candidateId,
@@ -601,7 +1025,8 @@ class ExamServer {
                     socketId: socket.id,
                     joinTime: new Date(),
                     lastActivity: new Date(),
-                    ip: socket.handshake.address
+                    ip: socket.handshake.address,
+                    sessionId: session.id
                 });
 
                 socket.join('candidates');
@@ -619,35 +1044,31 @@ class ExamServer {
 
                 // Send exam data to candidate if exam has started
                 if (this.examData.startTime) {
-                    socket.emit('exam-data', {
-                        questions: this.examData.questions,
-                        duration: this.examData.duration,
-                        startTime: this.examData.startTime,
-                        serverTime: new Date()
-                    });
+                    const payload = await this.buildCandidateExamPayload(session, candidateId);
+                    socket.emit('exam-data', payload);
 
                     // Also send exam-start event for consistency
-                    socket.emit('exam-start', {
-                        questions: this.examData.questions,
-                        duration: this.examData.duration,
-                        startTime: this.examData.startTime,
-                        serverTime: new Date()
-                    });
+                    socket.emit('exam-start', payload);
                 }
             });
 
             // Candidate submits answer
-            socket.on('answer-submit', (data) => {
-                const { candidateId, questionId, answer, timestamp } = data;
+            socket.on('answer-submit', async (data) => {
+                const { candidateId, questionId, answer, timestamp } = data || {};
                 const candidate = this.connectedCandidates.get(socket.id);
 
                 if (candidate) {
+                    const variant = await this.db.getQuestionVariant(candidate.sessionId, questionId);
+                    if (!variant) return;
+                    const optionMap = JSON.parse(variant.option_map_json);
+                    const canonicalQuestionId = Number(variant.canonical_question_id);
+                    if (!Number.isInteger(canonicalQuestionId) || !optionMap[answer]) return;
                     // Store answer
-                    const answerKey = `${candidateId}-${questionId}`;
+                    const answerKey = `${candidateId}-${canonicalQuestionId - 1}`;
                     this.examData.answers.set(answerKey, {
                         candidateId: candidateId,
-                        questionId: questionId,
-                        selectedAnswer: answer,
+                        questionId: canonicalQuestionId - 1,
+                        selectedAnswer: optionMap[answer],
                         timestamp: timestamp || new Date(),
                         ip: socket.handshake.address
                     });
@@ -674,8 +1095,12 @@ class ExamServer {
             });
 
             // Security event from candidate
-            socket.on('security-event', (data) => {
+            socket.on('security-event', async (data) => {
                 console.log('🚨 Security event:', data);
+                const candidate = this.connectedCandidates.get(socket.id);
+                if (candidate) {
+                    await this.db.logViolation({ sessionId: candidate.sessionId, type: data?.type || 'SECURITY_EVENT', source: 'socket', count: Number(data?.count) || 1, details: data, ipAddress: socket.handshake.address });
+                }
                 socket.to('invigilators').emit('security-alert', data);
             });
 
@@ -802,18 +1227,24 @@ class ExamServer {
 
                         submission.answers.forEach(answer => {
                             try {
-                                // Always map 0-based answer IDs to 1-based server question IDs
-                                // Since server questions are always 1,2,3,4,5 and answers are 0,1,2,3,4
+                                // Client sends 0-based IDs; server questions are 1-based
                                 const mappedQuestionId = answer.questionId + 1;
                                 const question = this.examData.questions.find(q => q.id === mappedQuestionId);
 
-                                const isCorrect = question && question.correctAnswer === answer.selectedAnswer;
-                                const marksForThisQuestion = question ? (question.marks || 0) : 0;
+                                // Normalise both sides: trim + uppercase
+                                const selected  = String(answer.selectedAnswer  || '').trim().toUpperCase();
+                                const correct   = String(question ? question.correctAnswer || '' : '').trim().toUpperCase();
+                                const isCorrect = question && selected === correct;
+                                const marks     = question ? (question.marks || 0) : 0;
 
-                                console.log(`  📝 Q${answer.questionId}→Q${mappedQuestionId}: Selected=${answer.selectedAnswer}, Correct=${question ? question.correctAnswer : 'NOT FOUND'}, Match=${isCorrect ? '✅' : '❌'}, Marks=${marksForThisQuestion}`);
+                                console.log(`  📝 Q${answer.questionId}→Q${mappedQuestionId}: Selected="${selected}", Correct="${correct}", Match=${isCorrect ? '✅' : '❌'}, Marks=${marks}, Type=${question ? question.type : 'N/A'}`);
 
                                 if (isCorrect) {
-                                    totalMarksObtained += marksForThisQuestion;
+                                    totalMarksObtained += marks;
+                                } else if (question && question.type === 'truefalse') {
+                                    // Negative marking: -0.25 for wrong True/False answers only
+                                    totalMarksObtained -= 0.25;
+                                    console.log(`  ➖ T/F negative marking: -0.25`);
                                 }
                             } catch (answerCalcError) {
                                 console.error(`Error calculating answer for Q${answer.questionId}:`, answerCalcError);
@@ -824,6 +1255,9 @@ class ExamServer {
                     }
 
                     console.log(`✅ Final score for ${submission.candidateId}: ${totalMarksObtained}/${totalMarksAvailable} marks`);
+
+                    // Clamp so marks never go below 0
+                    totalMarksObtained = Math.max(0, totalMarksObtained);
 
                     submission.score = totalMarksObtained;
                     submission.totalMarks = totalMarksAvailable;
@@ -869,7 +1303,7 @@ class ExamServer {
         return csv;
     }
 
-    startExam(questions, duration = 60) {
+    async startExam(questions, duration = 60) {
         console.log(`📋 startExam called with ${questions ? questions.length : 0} questions`);
         
         if (questions && Array.isArray(questions) && questions.length > 0) {
@@ -895,14 +1329,13 @@ class ExamServer {
 
         console.log(`🚀 Exam started! Duration: ${duration} minutes, Questions in memory: ${this.examData.questions.length}`);
 
-        const examPayload = {
-            questions: this.examData.questions,
-            startTime: this.examData.startTime,
-            duration: duration
-        };
-
-        // Notify all connected candidates
-        this.io.to('candidates').emit('exam-start', examPayload);
+        // Every terminal receives only its own persisted, answer-key-free variant.
+        for (const [socketId, candidate] of this.connectedCandidates) {
+            const session = await this.db.get('SELECT * FROM candidate_exam_sessions WHERE id = ?', [candidate.sessionId]);
+            if (session && session.status === 'active') {
+                this.io.to(socketId).emit('exam-start', await this.buildCandidateExamPayload(session, candidate.candidateId));
+            }
+        }
 
         // Notify invigilators that exam has started
         this.io.to('invigilators').emit('exam-started', {
@@ -938,19 +1371,54 @@ class ExamServer {
             }
             this.loadDataFromDisk();
 
-            this.server.listen(this.port, (err) => {
-                if (err) {
-                    console.error('❌ Failed to start server:', err);
-                    reject(err);
-                } else {
-                    this.isRunning = true;
-                    this.startTime = new Date();
-                    console.log(`✅ Exam server started successfully on port ${this.port}`);
-                    console.log(`🌐 Server URL: http://localhost:${this.port}`);
-                    console.log(`🔧 Health check: http://localhost:${this.port}/api/health`);
-                    resolve();
+            // Hydrate questions from SQLite if questions.json was empty or missing
+            const finishStart = async () => {
+                if ((!this.examData.questions || this.examData.questions.length === 0) && this.db) {
+                    try {
+                        const rows = await this.db.getAllQuestions();
+                        if (Array.isArray(rows) && rows.length > 0) {
+                            this.examData.questions = rows.map((row, idx) => {
+                                const opts = [];
+                                if (row.option_a) opts.push({ letter: 'A', text: row.option_a, isCorrect: row.correct_answer === 'A' });
+                                if (row.option_b) opts.push({ letter: 'B', text: row.option_b, isCorrect: row.correct_answer === 'B' });
+                                if (row.option_c) opts.push({ letter: 'C', text: row.option_c, isCorrect: row.correct_answer === 'C' });
+                                if (row.option_d) opts.push({ letter: 'D', text: row.option_d, isCorrect: row.correct_answer === 'D' });
+                                return {
+                                    id: Number(row.question_id) || (idx + 1),
+                                    text: row.question_text,
+                                    type: row.question_type || 'mcq',
+                                    options: opts,
+                                    correctAnswer: row.correct_answer,
+                                    marks: Number(row.marks) || 1,
+                                    category: row.category || 'general',
+                                    language: row.language || 'english',
+                                    imageUrl: row.image_url || null,
+                                    images: []
+                                };
+                            });
+                            console.log(`✅ Hydrated ${this.examData.questions.length} questions from SQLite`);
+                        }
+                    } catch (dbErr) {
+                        console.warn('⚠️ Could not hydrate questions from SQLite:', dbErr.message);
+                    }
                 }
-            });
+
+                this.server.listen(this.port, (err) => {
+                    if (err) {
+                        console.error('❌ Failed to start server:', err);
+                        reject(err);
+                    } else {
+                        this.isRunning = true;
+                        this.startTime = new Date();
+                        console.log(`✅ Exam server started successfully on port ${this.port}`);
+                        console.log(`📁 Serving /uploads from: ${this.uploadsDir}`);
+                        console.log(`🌐 Server URL: http://localhost:${this.port}`);
+                        console.log(`🔧 Health check: http://localhost:${this.port}/api/health`);
+                        resolve();
+                    }
+                });
+            };
+            finishStart();
 
             // Handle server errors
             this.server.on('error', (err) => {
@@ -1051,7 +1519,6 @@ class ExamServer {
             candidateAnswers.forEach(answer => {
                 try {
                     // Client sends 0-based IDs (0,1,2,3,4), server has 1-based IDs (1,2,3,4,5)
-                    // Always add 1 to map correctly
                     const mappedQuestionId = parseInt(answer.questionId) + 1;
                     const question = this.examData.questions.find(q => q.id === mappedQuestionId);
 
@@ -1061,21 +1528,28 @@ class ExamServer {
                         return;
                     }
 
-                    // Normalize answers for comparison (trim and convert to uppercase)
-                    const normalizedCorrectAnswer = String(question.correctAnswer || '').trim().toUpperCase();
-                    const normalizedSelectedAnswer = String(answer.selectedAnswer || '').trim().toUpperCase();
-                    const isCorrect = normalizedCorrectAnswer === normalizedSelectedAnswer;
+                    // Normalise both sides: trim + uppercase
+                    const normalizedCorrect   = String(question.correctAnswer  || '').trim().toUpperCase();
+                    const normalizedSelected  = String(answer.selectedAnswer   || '').trim().toUpperCase();
+                    const isCorrect           = normalizedCorrect === normalizedSelected;
                     const marksForThisQuestion = question.marks || 0;
 
-                    console.log(`  📝 Q${answer.questionId}→Q${mappedQuestionId}: Selected="${answer.selectedAnswer}" (normalized: "${normalizedSelectedAnswer}"), Correct="${question.correctAnswer}" (normalized: "${normalizedCorrectAnswer}"), Match=${isCorrect ? '✅' : '❌'}, Marks=${marksForThisQuestion}`);
+                    console.log(`  📝 Q${answer.questionId}→Q${mappedQuestionId}: Selected="${normalizedSelected}", Correct="${normalizedCorrect}", Match=${isCorrect ? '✅' : '❌'}, Marks=${marksForThisQuestion}, Type=${question.type}`);
 
                     if (isCorrect) {
                         totalMarksObtained += marksForThisQuestion;
+                    } else if (question.type === 'truefalse') {
+                        // Negative marking: -0.25 for wrong True/False answers only
+                        totalMarksObtained -= 0.25;
+                        console.log(`  ➖ T/F negative marking: -0.25`);
                     }
                 } catch (answerError) {
                     console.error(`Error processing answer for question ${answer.questionId}:`, answerError);
                 }
             });
+
+            // Clamp so marks never go below 0
+            totalMarksObtained = Math.max(0, totalMarksObtained);
 
             const percentage = totalMarksAvailable > 0 ? (totalMarksObtained / totalMarksAvailable) * 100 : 0;
             const timeTaken = candidateSubmission.timeTaken || 'N/A';

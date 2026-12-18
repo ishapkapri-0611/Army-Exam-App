@@ -1,6 +1,6 @@
 {
   "name": "army-exam-invigilator",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Professional Army Examination Management System - Invigilator Application",
   "author": {
     "name": "Ishap Kapri",
@@ -51,42 +51,39 @@
     },
     "portable": {
       "artifactName": "Army-Exam-Invigilator.exe"
-    }
-  },
-  "portable": {
-    "artifactName": "Army-Exam-Invigilator-Portable.exe"
-  },
-  "files": [
-    "src/**/*",
-    "shared-lib/**/*",
-    "package.json",
-    "!node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme,*.txt}",
-    "!node_modules/*/{test,__tests__,tests,powered-test,example,examples,docs,doc}",
-    "!node_modules/*.d.ts",
-    "!node_modules/.bin",
-    "!node_modules/**/*.{md,markdown,txt,map}",
-    "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}",
-    "!.editorconfig",
-    "!**/._*",
-    "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}",
-    "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}",
-    "!**/{appveyor.yml,.travis.yml,circle.yml}",
-    "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}",
-    "!**/LICENSE",
-    "!**/*.{ts,coffee}"
-  ],
-  "extraFiles": [
-    {
-      "from": "../LICENSE.txt",
-      "to": "LICENSE.txt"
     },
-    {
-      "from": "../CREDITS_AND_ABOUT.md",
-      "to": "CREDITS_AND_ABOUT.md"
-    },
-    {
-      "from": "../CLIENT_SETUP_GUIDE.md",
-      "to": "CLIENT_SETUP_GUIDE.md"
-    }
-  ]
+    "files": [
+      "src/**/*",
+      "shared-lib/**/*",
+      "package.json",
+      "!node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme,*.txt}",
+      "!node_modules/*/{test,__tests__,tests,powered-test,example,examples,docs,doc}",
+      "!node_modules/*.d.ts",
+      "!node_modules/.bin",
+      "!node_modules/**/*.{md,markdown,txt,map}",
+      "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}",
+      "!.editorconfig",
+      "!**/._*",
+      "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}",
+      "!**/{__pycache__,thumbs.db,.flowconfig,.idea,.vs,.nyc_output}",
+      "!**/{appveyor.yml,.travis.yml,circle.yml}",
+      "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}",
+      "!**/LICENSE",
+      "!**/*.{ts,coffee}"
+    ],
+    "extraFiles": [
+      {
+        "from": "../LICENSE.txt",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../CREDITS_AND_ABOUT.md",
+        "to": "CREDITS_AND_ABOUT.md"
+      },
+      {
+        "from": "../CLIENT_SETUP_GUIDE.md",
+        "to": "CLIENT_SETUP_GUIDE.md"
+      }
+    ]
+  }
 }

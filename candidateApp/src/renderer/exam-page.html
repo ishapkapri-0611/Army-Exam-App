@@ -3,420 +3,1964 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Army Exam - In Progress</title>
+    <title>Indian Army Examination — Candidate Portal</title>
     <style>
         :root {
-            --army-dark: #1e3c72;
-            --army-medium: #2a5298;
-            --army-light: #4a90e2;
-            --warning: #e74c3c;
-            --success: #27ae60;
-            --gold: #ff6b35;
+            --olive-primary:      #3B5323;
+            --olive-hover:        #2F431B;
+            --olive-tint:         #F0F4EB;
+            --olive-border:       #BDD0A8;
+            --navy-command:       #1B263B;
+            --navy-surface:       #24344D;
+            --canvas-bg:          #F8FAFC;
+            --card-bg:            #FFFFFF;
+            --border-slate:       #E2E8F0;
+            --border-strong:      #CBD5E1;
+            --text-primary:       #0F172A;
+            --text-secondary:     #475569;
+            --text-muted:         #64748B;
+            --status-answered:    #16A34A;
+            --status-not-answered:#DC2626;
+            --status-marked:      #7C3AED;
+            --status-not-visited: #94A3B8;
+            --status-amber:       #D97706;
+            --shadow-sm:          0 1px 3px rgba(15, 23, 42, 0.06);
+            --shadow-md:          0 6px 20px rgba(27, 38, 59, 0.08);
+            --q-stem-size:        1.08rem;
+            --q-opt-size:         0.97rem;
         }
-        
-        * {
+
+        *, *::before, *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, var(--army-dark) 0%, var(--army-medium) 100%);
-            color: white;
-            height: 100vh;
-            overflow: hidden;
-        }
-        
-        .exam-container {
-            display: grid;
-            grid-template-rows: auto 1fr auto;
-            height: 100vh;
-            padding: 20px;
-            gap: 15px;
-            /* Ensure footer never gets pushed off screen */
-            min-height: 0;
-        }
-        
-        /* Header Styles */
-        .exam-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 15px 20px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 10px;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255,255,255,0.2);
-        }
-        
-        .candidate-info {
-            font-size: 1.1em;
-        }
-        
-        .candidate-info strong {
-            color: var(--gold);
-        }
-        
-        .timer-container {
-            text-align: center;
-        }
-        
-        .timer {
-            font-size: 2em;
-            font-weight: bold;
-            font-family: 'Courier New', monospace;
-        }
-        
-        .timer.blinking {
-            animation: blink 1s infinite;
-        }
-        
-        .timer.critical {
-            color: var(--warning);
-            animation: critical-blink 0.5s infinite;
-        }
-        
-        @keyframes blink {
-            0%, 50% { opacity: 1; }
-            51%, 100% { opacity: 0.3; }
-        }
-        
-        @keyframes critical-blink {
-            0%, 50% { opacity: 1; }
-            51%, 100% { opacity: 0.2; }
-        }
-        
-        /* Main Content */
-        .exam-content {
-            display: grid;
-            grid-template-columns: 300px 1fr;
-            gap: 20px;
+
+        html, body {
             height: 100%;
-            min-height: 0; /* Critical: allows grid row to shrink */
-            overflow: hidden;
         }
-        
-        /* Question Navigation */
-        .question-nav {
-            background: rgba(255,255,255,0.05);
-            border-radius: 10px;
-            padding: 20px;
-            overflow-y: auto;
-            min-height: 0;
+
+        body {
+            font-family: 'Inter', 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--canvas-bg);
+            color: var(--text-primary);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            -webkit-user-select: none;
+            user-select: none;
         }
-        
-        .nav-header {
-            margin-bottom: 15px;
-            text-align: center;
+
+        input, textarea, button { -webkit-user-select: text; user-select: text; }
+
+        .focus-violation-overlay {
+            display: none; position: fixed; inset: 0; z-index: 5000;
+            background: rgba(127, 29, 29, 0.97); color: #fff;
+            align-items: center; justify-content: center; text-align: center; padding: 32px;
         }
-        
-        .questions-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 8px;
+        .focus-violation-overlay.open { display: flex; }
+        .focus-violation-overlay .focus-alert { max-width: 660px; border: 3px solid #FCA5A5; padding: 34px; background: #450A0A; }
+        .focus-violation-overlay h2 { font-size: 2rem; margin-bottom: 12px; }
+
+        .hidden {
+            display: none !important;
         }
-        
-        .question-number {
-            width: 40px;
-            height: 40px;
+
+        /* ═══════════════════════════════════════════════
+           SHARED TOP COMMAND HEADER
+        ═══════════════════════════════════════════════ */
+        .cmd-header {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            height: 64px;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 3px solid var(--olive-primary);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            gap: 16px;
+        }
+
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            background: var(--olive-primary);
+            border: 1px solid rgba(255, 255, 255, 0.25);
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(255,255,255,0.1);
-            border-radius: 5px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
+            flex-shrink: 0;
         }
-        
-        .question-number:hover {
-            background: rgba(255,255,255,0.2);
+
+        .brand-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
         }
-        
-        .question-number.active {
-            border-color: var(--gold);
-            background: rgba(255,107,53,0.2);
+
+        .brand-sub {
+            font-size: 0.72rem;
+            color: #CBD5E1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        
-        .question-number.answered {
-            background: rgba(39,174,96,0.3);
+
+        /* ═══════════════════════════════════════════════
+           PRE-EXAM INSTRUCTIONS & SYSTEM CHECK GATE
+        ═══════════════════════════════════════════════ */
+        .instructions-shell {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--canvas-bg);
         }
-        
-        .question-number.marked {
-            background: rgba(52,152,219,0.3);
+
+        .instructions-main {
+            flex: 1;
+            max-width: 1060px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 28px 24px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
         }
-        
-        /* Question Display */
-        .question-display {
-            background: rgba(255,255,255,0.05);
+
+        .inst-banner-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            padding: 22px 26px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .inst-banner-left h1 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--navy-command);
+            margin-bottom: 4px;
+        }
+
+        .inst-banner-left p {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+        }
+
+        .inst-candidate-chip {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            padding: 10px 16px;
             border-radius: 10px;
-            padding: 30px;
-            overflow-y: auto;
-            min-height: 0; /* Critical: allows grid child to shrink below content size */
         }
-        
-        .question-text {
-            font-size: 1.2em;
-            line-height: 1.6;
-            margin-bottom: 20px;
-            background: rgba(255,255,255,0.1);
-            padding: 16px;
+
+        .avatar-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--navy-command);
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .inst-cand-name {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .inst-cand-meta {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .wait-alert {
+            background: #FEF3C7;
+            border: 1px solid #F59E0B;
+            border-left: 4px solid #D97706;
+            color: #92400E;
+            padding: 14px 18px;
             border-radius: 8px;
-            border-left: 4px solid var(--gold);
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
-        
-        .options-container {
+
+        .sys-check-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .sys-check-tile {
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 10px;
+            padding: 14px 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .sys-check-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .sys-check-val {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dot-ok {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--status-answered);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .dot-wait {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--status-amber);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .inst-two-col {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .panel-card-head {
+            padding: 14px 20px;
+            background: #F1F5F9;
+            border-bottom: 1px solid var(--border-slate);
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--navy-command);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-card-body {
+            padding: 18px 20px;
+        }
+
+        .rules-list {
+            padding-left: 20px;
             display: flex;
             flex-direction: column;
             gap: 10px;
-        }
-        
-        .option {
-            background: rgba(255,255,255,0.1);
-            padding: 12px 18px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
-        }
-        
-        .option:hover {
-            background: rgba(255,255,255,0.15);
-            transform: translateX(5px);
-        }
-        
-        .option.selected {
-            border-color: var(--gold);
-            background: rgba(255,107,53,0.2);
-        }
-        
-        .option-letter {
-            font-weight: bold;
-            color: var(--gold);
-            margin-right: 10px;
+            font-size: 0.89rem;
+            color: var(--text-secondary);
         }
 
-        /* Image support in questions and options */
+        .rules-list li strong {
+            color: var(--text-primary);
+        }
+
+        /* Marking Table */
+        .marking-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }
+
+        .marking-table th {
+            text-align: left;
+            padding: 10px 12px;
+            background: var(--canvas-bg);
+            color: var(--text-secondary);
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border-slate);
+        }
+
+        .marking-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-slate);
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .marking-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .mark-pos {
+            color: var(--status-answered);
+            font-weight: 700;
+        }
+
+        .mark-neg {
+            color: var(--status-not-answered);
+            font-weight: 700;
+        }
+
+        /* Legend Grid on Instructions */
+        .inst-legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .inst-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 8px;
+            font-size: 0.81rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .legend-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            flex-shrink: 0;
+        }
+
+        .swatch-answered     { background: var(--status-answered); }
+        .swatch-not-answered { background: var(--status-not-answered); }
+        .swatch-marked       { background: var(--status-marked); }
+        .swatch-not-visited  { background: var(--status-not-visited); }
+
+        /* Declaration Footer */
+        .declaration-bar {
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            padding: 18px 24px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .declaration-check {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            flex: 1;
+            min-width: 280px;
+            user-select: none;
+        }
+
+        .declaration-check input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            margin-top: 2px;
+            accent-color: var(--olive-primary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .btn-start-exam {
+            background: var(--olive-primary);
+            color: #FFFFFF;
+            border: none;
+            padding: 13px 28px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s, transform 0.15s, box-shadow 0.2s;
+            box-shadow: 0 3px 10px rgba(59, 83, 35, 0.25);
+        }
+
+        .btn-start-exam:hover:not(:disabled) {
+            background: var(--olive-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-start-exam:disabled {
+            background: #94A3B8;
+            cursor: not-allowed;
+            box-shadow: none;
+            opacity: 0.72;
+        }
+
+        /* ═══════════════════════════════════════════════
+           MAIN EXAM WORKSPACE (SPLIT SCREEN)
+        ═══════════════════════════════════════════════ */
+        .exam-workspace {
+            display: grid;
+            grid-template-rows: 64px 1fr 68px;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--canvas-bg);
+        }
+
+        /* Top Header Center Timer */
+        .timer-pill {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            padding: 6px 18px;
+            border-radius: 10px;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        .timer-pill.state-warning {
+            background: rgba(217, 119, 6, 0.24);
+            border-color: #F59E0B;
+        }
+
+        .timer-pill.state-critical {
+            background: rgba(220, 38, 38, 0.28);
+            border-color: #F87171;
+            animation: timerPulse 1s ease-in-out infinite;
+        }
+
+        @keyframes timerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+            50%      { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+        }
+
+        .timer-meta {
+            text-align: left;
+            line-height: 1.15;
+        }
+
+        .timer-kicker {
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #CBD5E1;
+        }
+
+        #timerStatus {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #E2E8F0;
+        }
+
+        .timer {
+            font-size: 1.55rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+            color: #FFFFFF;
+            line-height: 1;
+        }
+
+        .timer-pill.state-warning .timer {
+            color: #FCD34D;
+        }
+
+        .timer-pill.state-critical .timer {
+            color: #FCA5A5;
+        }
+
+        .timer.blinking {
+            animation: textBlink 1s step-start infinite;
+        }
+
+        .timer.critical {
+            color: #FCA5A5;
+            animation: textBlink 0.7s step-start infinite;
+        }
+
+        @keyframes textBlink {
+            50% { opacity: 0.45; }
+        }
+
+        /* Header Right: Font Toggle + Candidate Profile */
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .font-toggle-group {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 7px;
+            padding: 2px;
+            gap: 2px;
+        }
+
+        .font-btn {
+            background: transparent;
+            border: none;
+            color: #CBD5E1;
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .font-btn:hover {
+            color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .font-btn.active {
+            background: var(--olive-primary);
+            color: #FFFFFF;
+        }
+
+        .candidate-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-left: 12px;
+            border-left: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .candidate-photo {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--navy-surface);
+            border: 1.5px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #E2E8F0;
+            flex-shrink: 0;
+        }
+
+        .candidate-details {
+            line-height: 1.25;
+            max-width: 210px;
+        }
+
+        .candidate-name-row {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .candidate-id-row {
+            font-size: 0.73rem;
+            color: #CBD5E1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .palette-mobile-btn {
+            display: none;
+            background: var(--olive-primary);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 7px 12px;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* ─── SPLIT-SCREEN CONTENT (LEFT 72-75% QUESTION / RIGHT 25-28% PALETTE) ─── */
+        .exam-content {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            min-height: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Left Question Panel */
+        .question-display {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--canvas-bg);
+        }
+
+        .question-display.font-sm { --q-stem-size: 0.96rem; --q-opt-size: 0.88rem; }
+        .question-display.font-md { --q-stem-size: 1.08rem; --q-opt-size: 0.97rem; }
+        .question-display.font-lg { --q-stem-size: 1.24rem; --q-opt-size: 1.10rem; }
+
+        .question-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 30px 32px;
+        }
+
+        .question-area::-webkit-scrollbar { width: 6px; }
+        .question-area::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+
+        .question-card {
+            max-width: 960px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .question-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 22px;
+            background: #F1F5F9;
+            border-bottom: 1px solid var(--border-slate);
+            gap: 10px;
+        }
+
+        .question-meta-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .q-number-badge {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 6px;
+            letter-spacing: 0.3px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .q-section-tag {
+            background: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 6px;
+        }
+
+        .q-marks-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--olive-tint);
+            border: 1px solid var(--olive-border);
+            color: var(--olive-primary);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .question-body {
+            padding: 24px 26px 28px;
+        }
+
+        .question-text {
+            font-size: var(--q-stem-size);
+            line-height: 1.65;
+            color: var(--text-primary);
+            font-weight: 500;
+            margin-bottom: 22px;
+        }
+
+        .question-text .q-inline-num {
+            font-weight: 800;
+            color: var(--navy-command);
+            margin-right: 6px;
+        }
+
+        /* Responsive Question & Option Images */
         .question-image-wrapper {
-            margin-top: 10px;
-            margin-bottom: 10px;
+            margin: 16px 0 6px;
+            padding: 12px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 10px;
             text-align: center;
         }
 
         .question-image {
-            max-width: 90%;
-            max-height: 220px; /* Reduced from 300px to keep footer visible */
-            border-radius: 8px;
-            border: 2px solid rgba(255,255,255,0.2);
+            display: block;
+            margin: 0 auto;
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: 6px;
             object-fit: contain;
-            background: rgba(255,255,255,0.05);
+            cursor: zoom-in;
+            transition: transform 0.2s;
+        }
+
+        .question-image:hover {
+            transform: scale(1.015);
+        }
+
+        .image-diagnostic-banner {
+            margin-top: 8px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: var(--status-not-answered);
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-align: left;
+            word-break: break-all;
+        }
+
+        .question-image-wrapper.image-load-failed .question-image,
+        .question-image-wrapper.image-load-failed .zoom-hint { display: none !important; }
+
+        .zoom-hint {
+            margin-top: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            font-size: 0.74rem;
+            color: var(--navy-command);
+            font-weight: 700;
+            cursor: zoom-in;
         }
 
         .option-image {
             max-width: 100%;
-            max-height: 120px; /* Reduced from 160px */
+            max-height: 110px;
             border-radius: 6px;
-            border: 1px solid rgba(255,255,255,0.2);
             object-fit: contain;
             display: block;
-            margin-top: 6px;
+            cursor: zoom-in;
         }
 
-        .q-number {
-            color: var(--gold);
-            font-weight: bold;
+        /* Tactile Radio-Style Option Cards */
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
-        
-        /* Progress Bar */
-        .progress-container {
-            margin: 15px 0;
+
+        .option {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 56px;
+            padding: 14px 18px;
+            background: #FFFFFF;
+            border: 1.5px solid var(--border-slate);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+            user-select: none;
         }
-        
-        .progress-bar {
-            width: 100%;
+
+        .option:hover {
+            background: #F8FAFC;
+            border-color: var(--border-strong);
+        }
+
+        .option.selected {
+            background: var(--olive-tint);
+            border-color: var(--olive-primary);
+            box-shadow: 0 0 0 1px var(--olive-primary);
+        }
+
+        .option-radio {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid var(--border-strong);
+            background: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: border-color 0.18s, background-color 0.18s;
+        }
+
+        .option.selected .option-radio {
+            border-color: var(--olive-primary);
+            background: var(--olive-primary);
+        }
+
+        .option.selected .option-radio::after {
+            content: '';
+            width: 8px;
             height: 8px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 4px;
+            border-radius: 50%;
+            background: #FFFFFF;
+        }
+
+        .option-letter {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: #F1F5F9;
+            border: 1px solid var(--border-slate);
+            color: var(--navy-command);
+            font-weight: 800;
+            font-size: 0.86rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background-color 0.18s, color 0.18s, border-color 0.18s;
+        }
+
+        .option.selected .option-letter {
+            background: var(--olive-primary);
+            border-color: var(--olive-primary);
+            color: #FFFFFF;
+        }
+
+        .option-text {
+            flex: 1;
+            font-size: var(--q-opt-size);
+            color: var(--text-primary);
+            line-height: 1.55;
+            font-weight: 500;
+        }
+
+        /* ─── RIGHT SIDEBAR: QUESTION PALETTE ─── */
+        .question-nav {
+            background: var(--card-bg);
+            border-left: 1px solid var(--border-slate);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
             overflow: hidden;
+            z-index: 40;
         }
-        
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--gold), var(--success));
-            transition: width 0.3s ease;
+
+        .nav-top {
+            padding: 16px 18px 14px;
+            border-bottom: 1px solid var(--border-slate);
+            flex-shrink: 0;
         }
-        
-        .progress-text {
-            text-align: center;
-            font-size: 0.9em;
-            opacity: 0.8;
-            margin-top: 5px;
-        }
-        
-        /* Footer */
-        .exam-footer {
+
+        .nav-header-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 12px 20px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 10px;
-            backdrop-filter: blur(10px);
-            flex-shrink: 0; /* Never shrink — always visible */
+            margin-bottom: 8px;
         }
-        
+
+        .nav-label {
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--navy-command);
+        }
+
+        .nav-close-btn {
+            display: none;
+            background: #F1F5F9;
+            border: 1px solid var(--border-slate);
+            color: var(--text-primary);
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        #progressText {
+            font-size: 0.82rem;
+            color: var(--olive-primary);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-bar-wrap {
+            margin-top: 8px;
+            height: 6px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #progressFill {
+            height: 100%;
+            background: var(--olive-primary);
+            border-radius: 999px;
+            transition: width 0.35s ease;
+            width: 0%;
+        }
+
+        /* 4-Status Summary Counters */
+        .status-counters {
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--border-slate);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: var(--canvas-bg);
+            flex-shrink: 0;
+        }
+
+        .counter-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-radius: 8px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .counter-badge {
+            min-width: 24px;
+            height: 22px;
+            padding: 0 6px;
+            border-radius: 6px;
+            color: #FFFFFF;
+            font-weight: 800;
+            font-size: 0.76rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        .badge-answered     { background: var(--status-answered); }
+        .badge-not-answered { background: var(--status-not-answered); }
+        .badge-marked       { background: var(--status-marked); }
+        .badge-not-visited  { background: var(--status-not-visited); }
+
+        .questions-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            align-content: start;
+        }
+
+        .questions-grid::-webkit-scrollbar { width: 5px; }
+        .questions-grid::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+
+        .question-number {
+            position: relative;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.84rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background: #F1F5F9;
+            color: #475569;
+            border: 1.5px solid var(--border-strong);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+            user-select: none;
+        }
+
+        .question-number:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .question-number.not-visited {
+            background: #F1F5F9;
+            border-color: var(--status-not-visited);
+            color: #475569;
+        }
+
+        .question-number.not-answered {
+            background: var(--status-not-answered);
+            border-color: var(--status-not-answered);
+            color: #FFFFFF;
+        }
+
+        .question-number.answered {
+            background: var(--status-answered);
+            border-color: var(--status-answered);
+            color: #FFFFFF;
+        }
+
+        .question-number.marked {
+            background: var(--status-marked);
+            border-color: var(--status-marked);
+            color: #FFFFFF;
+        }
+
+        /* Small emerald dot if question is both answered & marked for review */
+        .question-number.answered.marked::after {
+            content: '';
+            position: absolute;
+            bottom: 3px;
+            right: 3px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ADE80;
+            border: 1.5px solid #FFFFFF;
+        }
+
+        .question-number.active {
+            outline: 3px solid var(--navy-command);
+            outline-offset: 2px;
+            z-index: 2;
+        }
+
+        .palette-footer-note {
+            padding: 10px 18px;
+            border-top: 1px solid var(--border-slate);
+            background: var(--canvas-bg);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        /* ═══════════════════════════════════════════════
+           STICKY BOTTOM ACTION BAR
+        ═══════════════════════════════════════════════ */
+        .exam-footer {
+            height: 68px;
+            padding: 0 24px;
+            background: #FFFFFF;
+            border-top: 1px solid var(--border-slate);
+            box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 14px;
+            z-index: 50;
+        }
+
+        .security-warning {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .sec-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--status-answered);
+            flex-shrink: 0;
+        }
+
+        #securityStatus {
+            color: var(--olive-primary);
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         .action-buttons {
             display: flex;
-            gap: 10px;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
-        
+
         .btn {
-            padding: 12px 25px;
-            border: none;
-            border-radius: 6px;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            font-family: inherit;
             cursor: pointer;
-            font-weight: bold;
-            transition: all 0.3s ease;
+            letter-spacing: 0.2px;
+            transition: background-color 0.18s, border-color 0.18s, transform 0.12s, box-shadow 0.18s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
         }
-        
-        .btn-primary {
-            background: var(--gold);
-            color: white;
+
+        .btn-outline {
+            background: #FFFFFF;
+            color: var(--text-secondary);
+            border: 1.5px solid var(--border-strong);
         }
-        
-        .btn-primary:hover {
-            background: #e55a2b;
-            transform: translateY(-2px);
+        .btn-outline:hover:not(:disabled) {
+            background: #F1F5F9;
+            color: var(--text-primary);
+            border-color: #94A3B8;
         }
-        
-        .btn-secondary {
-            background: rgba(255,255,255,0.2);
-            color: white;
+
+        .btn-mark {
+            background: #F5F3FF;
+            color: var(--status-marked);
+            border: 1.5px solid #C4B5FD;
         }
-        
-        .btn-secondary:hover {
-            background: rgba(255,255,255,0.3);
+        .btn-mark:hover:not(:disabled) {
+            background: var(--status-marked);
+            border-color: var(--status-marked);
+            color: #FFFFFF;
         }
-        
-        .btn-danger {
-            background: var(--warning);
-            color: white;
+
+        .btn-save-next {
+            background: var(--olive-primary);
+            color: #FFFFFF;
+            border: 1.5px solid var(--olive-primary);
+            box-shadow: 0 2px 6px rgba(59, 83, 35, 0.22);
         }
-        
-        .security-warning {
-            background: rgba(231,76,60,0.2);
-            padding: 10px;
-            border-radius: 5px;
-            border-left: 4px solid var(--warning);
-            font-size: 0.9em;
+        .btn-save-next:hover:not(:disabled) {
+            background: var(--olive-hover);
+            border-color: var(--olive-hover);
+            transform: translateY(-1px);
         }
-        
-        /* Auto-save indicator */
+
+        .btn-submit {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            border: 1.5px solid var(--navy-command);
+            margin-left: 6px;
+        }
+        .btn-submit:hover:not(:disabled) {
+            background: #0F172A;
+            border-color: #0F172A;
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Auto-save Toast */
         .auto-save {
             position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: rgba(39,174,96,0.9);
-            color: white;
-            padding: 10px 15px;
-            border-radius: 5px;
-            font-size: 0.8em;
+            bottom: 82px;
+            left: 24px;
+            background: var(--navy-command);
+            color: #FFFFFF;
+            border-left: 4px solid var(--status-answered);
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
             opacity: 0;
-            transition: opacity 0.3s ease;
+            pointer-events: none;
+            transition: opacity 0.25s;
+            z-index: 200;
+            box-shadow: var(--shadow-md);
         }
-        
-        .auto-save.show {
-            opacity: 1;
+        .auto-save.show { opacity: 1; }
+
+        /* ═══════════════════════════════════════════════
+           MODALS (IMAGE ZOOM / SUBMIT CONFIRM / STATUS)
+        ═══════════════════════════════════════════════ */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.62);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-card {
+            width: 100%;
+            max-width: 500px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+            overflow: hidden;
+        }
+
+        .modal-card.zoom-card {
+            max-width: 920px;
+            background: #FFFFFF;
+        }
+
+        .zoom-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            background: #F1F5F9;
+            border-bottom: 1px solid var(--border-slate);
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .zoom-ctrl-btn {
+            background: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            color: var(--navy-command);
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+
+        .zoom-ctrl-btn:hover {
+            background: var(--olive-tint);
+            border-color: var(--olive-primary);
+        }
+
+        .zoom-level-badge {
+            min-width: 54px;
+            text-align: center;
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: var(--navy-command);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .zoom-body {
+            padding: 20px;
+            text-align: center;
+            background: var(--canvas-bg);
+            height: 70vh;
+            overflow: auto;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .zoom-body img {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--border-slate);
+            background: #FFFFFF;
+            transition: width 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .modal-head {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            padding: 16px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 3px solid var(--olive-primary);
+        }
+
+        .modal-head h3 {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .modal-close-x {
+            background: transparent;
+            border: none;
+            color: #CBD5E1;
+            font-size: 1.5rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .modal-close-x:hover { color: #FFFFFF; }
+
+        .modal-body {
+            padding: 22px;
+        }
+
+        .zoom-body {
+            padding: 20px;
+            text-align: center;
+            background: var(--canvas-bg);
+            max-height: 75vh;
+            overflow: auto;
+        }
+
+        .zoom-body img {
+            max-width: 100%;
+            max-height: 68vh;
+            border-radius: 8px;
+            border: 1px solid var(--border-slate);
+        }
+
+        .summary-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin: 14px 0;
+        }
+
+        .summary-stat-box {
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-slate);
+            background: var(--canvas-bg);
+        }
+
+        .summary-stat-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .summary-stat-num {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .modal-warn-banner {
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: #991B1B;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .modal-foot {
+            padding: 14px 22px;
+            background: var(--canvas-bg);
+            border-top: 1px solid var(--border-slate);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* Mobile Drawer Backdrop */
+        .drawer-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 35;
+        }
+        .drawer-backdrop.open { display: block; }
+
+        /* ═══════════════════════════════════════════════
+           RESPONSIVE BREAKPOINTS
+        ═══════════════════════════════════════════════ */
+        @media (max-width: 960px) {
+            .sys-check-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .inst-two-col {
+                grid-template-columns: 1fr;
+            }
+            .exam-content {
+                grid-template-columns: 1fr;
+            }
+            .question-nav {
+                position: fixed;
+                top: 64px;
+                right: 0;
+                bottom: 68px;
+                width: 310px;
+                max-width: 88vw;
+                transform: translateX(100%);
+                transition: transform 0.25s ease;
+                box-shadow: -8px 0 24px rgba(15, 23, 42, 0.16);
+            }
+            .question-nav.open {
+                transform: translateX(0);
+            }
+            .nav-close-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .palette-mobile-btn {
+                display: inline-flex;
+            }
+            .candidate-details {
+                display: none;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .cmd-header {
+                padding: 0 12px;
+            }
+            .brand-sub {
+                display: none;
+            }
+            .font-toggle-group {
+                display: none;
+            }
+            .question-area {
+                padding: 16px 14px;
+            }
+            .exam-footer {
+                height: auto;
+                min-height: 64px;
+                padding: 10px 14px;
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .security-warning {
+                display: none;
+            }
+            .action-buttons {
+                justify-content: space-between;
+            }
+            .btn {
+                padding: 8px 11px;
+                font-size: 0.78rem;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="exam-container">
-        <!-- Header -->
-        <div class="exam-header">
-            <div class="candidate-info">
-                <strong id="candidateName">Loading...</strong> | 
-                Army No: <span id="armyNumber">---</span> |
-                Rank: <span id="candidateRank">---</span>
-            </div>
-            <div class="timer-container">
-                <div class="timer" id="examTimer">60:00</div>
-                <div id="timerStatus">Time Remaining</div>
-            </div>
-        </div>
-        
-        <!-- Main Content -->
-        <div class="exam-content">
-            <!-- Question Navigation -->
-            <div class="question-nav">
-                <div class="nav-header">
-                    <h3>Questions</h3>
-                    <div class="progress-text" id="progressText">0/0 answered</div>
+
+    <!-- ═══════════════════════════════════════════════════
+         PHASE 1: PRE-EXAM INSTRUCTIONS & SYSTEM CHECK GATE
+    ════════════════════════════════════════════════════ -->
+    <div id="instructionsGate" class="instructions-shell">
+        <header class="cmd-header">
+            <div class="brand-wrap">
+                <div class="brand-badge" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                    </svg>
                 </div>
-                <div class="questions-grid" id="questionsGrid">
-                    <!-- Questions will be populated by JavaScript -->
+                <div>
+                    <div class="brand-title">Indian Army Examination Portal</div>
+                    <div class="brand-sub">Pre-Examination Briefing &amp; System Verification</div>
                 </div>
-                <div class="progress-container">
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+            <div style="font-size:0.8rem; color:#CBD5E1; font-weight:600;">
+                Authorized Workstation
+            </div>
+        </header>
+
+        <main class="instructions-main">
+            <div class="inst-banner-card">
+                <div class="inst-banner-left">
+                    <h1>General Examination Instructions</h1>
+                    <p>Read all rules, marking criteria, and palette indicators carefully before starting the timer.</p>
+                </div>
+                <div class="inst-candidate-chip">
+                    <div class="avatar-circle" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="inst-cand-name" id="instCandidateName">Candidate</div>
+                        <div class="inst-cand-meta">
+                            ID: <span id="instArmyNumber">—</span> · <span id="instRank">—</span>
+                        </div>
                     </div>
                 </div>
             </div>
-            
-            <!-- Question Display -->
-            <div class="question-display">
-                <div class="question-text" id="questionText">
-                    Loading question...
+
+            <div id="instWaitBanner" class="wait-alert hidden">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <span>Waiting for the Invigilator to start the examination. This screen will refresh automatically once questions are released.</span>
+            </div>
+
+            <!-- System Readiness Check -->
+            <div class="sys-check-grid">
+                <div class="sys-check-tile">
+                    <div class="sys-check-label">Server Connection</div>
+                    <div class="sys-check-val" id="instServerStatus">
+                        <span class="dot-ok"></span> Connected
+                    </div>
                 </div>
-                <div class="options-container" id="optionsContainer">
-                    <!-- Options will be populated by JavaScript -->
+                <div class="sys-check-tile">
+                    <div class="sys-check-label">Question Paper</div>
+                    <div class="sys-check-val" id="instQuestionsCount">0 Questions</div>
+                </div>
+                <div class="sys-check-tile">
+                    <div class="sys-check-label">Exam Duration</div>
+                    <div class="sys-check-val" id="instDuration">60 Minutes</div>
+                </div>
+                <div class="sys-check-tile">
+                    <div class="sys-check-label">Kiosk Proctoring</div>
+                    <div class="sys-check-val" id="instSecurityStatus">
+                        <span class="dot-ok"></span> Verified Ready
+                    </div>
                 </div>
             </div>
+
+            <div class="inst-two-col">
+                <!-- Rules -->
+                <section class="panel-card">
+                    <div class="panel-card-head">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <line x1="16" y1="13" x2="8" y2="13"/>
+                            <line x1="16" y1="17" x2="8" y2="17"/>
+                        </svg>
+                        Examination Rules &amp; Conduct
+                    </div>
+                    <div class="panel-card-body">
+                        <ol class="rules-list">
+                            <li><strong>Countdown Timer:</strong> The server-controlled clock starts immediately once you click <em>Start Exam</em>. The timer turns <strong>Amber</strong> under 5 minutes and pulses <strong>Red</strong> under 1 minute.</li>
+                            <li><strong>Saving Responses:</strong> Select an option card and click <strong>Save &amp; Next</strong> to confirm and proceed. Responses are also auto-saved locally every 60 seconds.</li>
+                            <li><strong>Review &amp; Clear:</strong> Use <strong>Mark for Review &amp; Next</strong> to flag a question for later verification, or <strong>Clear Response</strong> to deselect your answer.</li>
+                            <li><strong>Question Palette:</strong> Click any numbered tile in the right-hand Question Palette to jump directly to that question.</li>
+                            <li><strong>Security Monitoring:</strong> Switching windows, pressing restricted shortcuts, or attempting right-click actions is logged for invigilator review.</li>
+                            <li><strong>Auto-Submission:</strong> If time expires before manual submission, your saved answers are submitted automatically.</li>
+                        </ol>
+                    </div>
+                </section>
+
+                <!-- Marking Scheme & Legend -->
+                <div style="display:flex; flex-direction:column; gap:20px;">
+                    <section class="panel-card">
+                        <div class="panel-card-head">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <line x1="12" y1="20" x2="12" y2="10"/>
+                                <line x1="18" y1="20" x2="18" y2="4"/>
+                                <line x1="6" y1="20" x2="6" y2="16"/>
+                            </svg>
+                            Marking Scheme
+                        </div>
+                        <div class="panel-card-body" style="padding:0;">
+                            <table class="marking-table">
+                                <thead>
+                                    <tr>
+                                        <th>Question Type</th>
+                                        <th>Correct</th>
+                                        <th>Incorrect</th>
+                                        <th>Skipped</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="markingSchemeBody">
+                                    <tr>
+                                        <td>Multiple Choice (MCQ)</td>
+                                        <td class="mark-pos">+1 to +4</td>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>True / False</td>
+                                        <td class="mark-pos">+1</td>
+                                        <td class="mark-neg">-0.25</td>
+                                        <td>0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="panel-card">
+                        <div class="panel-card-head">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <rect x="3" y="3" width="7" height="7"/>
+                                <rect x="14" y="3" width="7" height="7"/>
+                                <rect x="14" y="14" width="7" height="7"/>
+                                <rect x="3" y="14" width="7" height="7"/>
+                            </svg>
+                            Question Status Legend
+                        </div>
+                        <div class="panel-card-body">
+                            <p style="font-size:0.82rem; color:var(--text-secondary);">The Question Palette uses these color indicators during the test:</p>
+                            <div class="inst-legend-grid">
+                                <div class="inst-legend-item">
+                                    <span class="legend-swatch swatch-answered">1</span>
+                                    Answered
+                                </div>
+                                <div class="inst-legend-item">
+                                    <span class="legend-swatch swatch-not-answered">2</span>
+                                    Not Answered
+                                </div>
+                                <div class="inst-legend-item">
+                                    <span class="legend-swatch swatch-marked">3</span>
+                                    Marked for Review
+                                </div>
+                                <div class="inst-legend-item">
+                                    <span class="legend-swatch swatch-not-visited">4</span>
+                                    Not Visited
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <div class="declaration-bar">
+                <label class="declaration-check" for="agreeInstructions">
+                    <input type="checkbox" id="agreeInstructions" />
+                    <span>I have read and understood the instructions, marking scheme, and security rules.</span>
+                </label>
+                <button type="button" id="beginExamBtn" class="btn-start-exam" onclick="beginExamFromInstructions()" disabled>
+                    Start Exam
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                        <polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         PHASE 2: MAIN SPLIT-SCREEN EXAM WORKSPACE
+    ════════════════════════════════════════════════════ -->
+    <div id="examWorkspace" class="exam-workspace hidden">
+        <!-- Fixed Top Header Bar -->
+        <header class="cmd-header">
+            <div class="brand-wrap">
+                <div class="brand-badge" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                    </svg>
+                </div>
+                <div style="min-width:0;">
+                    <div class="brand-title">Indian Army Examination</div>
+                    <div class="brand-sub">Computer-Based Test</div>
+                </div>
+            </div>
+
+            <!-- Live Countdown Timer -->
+            <div class="timer-pill" id="timerContainer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                <div class="timer-meta">
+                    <div class="timer-kicker">Time Left</div>
+                    <div id="timerStatus">In Progress</div>
+                </div>
+                <div class="timer" id="examTimer">60:00</div>
+            </div>
+
+            <!-- Candidate Details + Font Toggle -->
+            <div class="header-right">
+                <div class="font-toggle-group" role="group" aria-label="Font size">
+                    <button type="button" class="font-btn" data-size="sm" onclick="setFontSize('sm')" title="Small text">A-</button>
+                    <button type="button" class="font-btn active" data-size="md" onclick="setFontSize('md')" title="Default text">A</button>
+                    <button type="button" class="font-btn" data-size="lg" onclick="setFontSize('lg')" title="Large text">A+</button>
+                </div>
+
+                <div class="candidate-profile">
+                    <div class="candidate-photo" title="Candidate Photo">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </div>
+                    <div class="candidate-details">
+                        <div class="candidate-name-row" id="candidateName">Loading...</div>
+                        <div class="candidate-id-row">
+                            <span id="armyNumber">—</span> · <span id="candidateRank">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="palette-mobile-btn" id="paletteToggleBtn" onclick="togglePaletteDrawer()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <rect x="3" y="3" width="7" height="7"/>
+                        <rect x="14" y="3" width="7" height="7"/>
+                        <rect x="14" y="14" width="7" height="7"/>
+                        <rect x="3" y="14" width="7" height="7"/>
+                    </svg>
+                    Palette
+                </button>
+            </div>
+        </header>
+
+        <!-- Split-Screen Content -->
+        <div class="exam-content">
+            <!-- LEFT: Question Panel (70-75%) -->
+            <main class="question-display font-md" id="questionDisplay">
+                <div class="question-area">
+                    <div class="question-card">
+                        <div class="question-meta">
+                            <div class="question-meta-left">
+                                <span class="q-number-badge" id="questionNumber">Question 1</span>
+                                <span class="q-section-tag" id="questionSectionTag">General · MCQ</span>
+                            </div>
+                            <span class="q-marks-pill" id="questionMarksTag">+1 Mark</span>
+                        </div>
+
+                        <div class="question-body">
+                            <div class="question-text" id="questionText">Loading question...</div>
+                            <div class="options-container" id="optionsContainer"></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <div class="drawer-backdrop" id="drawerBackdrop" onclick="togglePaletteDrawer(false)"></div>
+
+            <!-- RIGHT: Question Palette Sidebar (25-30%) -->
+            <aside class="question-nav" id="questionNavDrawer" aria-label="Question Palette">
+                <div class="nav-top">
+                    <div class="nav-header-row">
+                        <div class="nav-label">Question Palette</div>
+                        <button type="button" class="nav-close-btn" onclick="togglePaletteDrawer(false)" aria-label="Close Palette">×</button>
+                    </div>
+                    <div id="progressText">0 / 0 answered</div>
+                    <div class="progress-bar-wrap">
+                        <div id="progressFill"></div>
+                    </div>
+                </div>
+
+                <!-- Summary Counter Badges -->
+                <div class="status-counters">
+                    <div class="counter-chip">
+                        <span class="counter-badge badge-answered" id="countAnswered">0</span>
+                        <span>Answered</span>
+                    </div>
+                    <div class="counter-chip">
+                        <span class="counter-badge badge-not-answered" id="countNotAnswered">0</span>
+                        <span>Not Answered</span>
+                    </div>
+                    <div class="counter-chip">
+                        <span class="counter-badge badge-marked" id="countMarked">0</span>
+                        <span>Marked</span>
+                    </div>
+                    <div class="counter-chip">
+                        <span class="counter-badge badge-not-visited" id="countNotVisited">0</span>
+                        <span>Not Visited</span>
+                    </div>
+                </div>
+
+                <div class="questions-grid" id="questionsGrid"></div>
+
+                <div class="palette-footer-note">
+                    Purple tile with green dot = Answered &amp; Marked for Review
+                </div>
+            </aside>
         </div>
-        
-        <!-- Footer -->
-        <div class="exam-footer">
+
+        <!-- Sticky Bottom Action Bar -->
+        <footer class="exam-footer">
             <div class="security-warning" id="securityWarning">
-                🔒 Exam in progress - Security monitoring active
-                <span id="securityStatus" style="margin-left: 10px; font-size: 0.8em;">Initializing...</span>
+                <span class="sec-dot"></span>
+                <span>Security Monitoring:</span>
+                <span id="securityStatus">Active</span>
             </div>
+
             <div class="action-buttons">
-                <button class="btn btn-secondary" onclick="markForReview()">Mark for Review</button>
-                <button class="btn btn-secondary" onclick="previousQuestion()">Previous</button>
-                <button class="btn btn-secondary" onclick="nextQuestion()">Next</button>
-                <button class="btn btn-danger" onclick="submitExam()" id="submitBtn">Submit Exam</button>
+                <button type="button" class="btn btn-outline" onclick="previousQuestion()" id="prevBtn">
+                    ← Previous
+                </button>
+                <button type="button" class="btn btn-outline" onclick="clearResponse()" id="clearBtn">
+                    Clear Response
+                </button>
+                <button type="button" class="btn btn-mark" onclick="markForReviewAndNext()" id="markNextBtn">
+                    Mark for Review &amp; Next
+                </button>
+                <button type="button" class="btn btn-save-next" onclick="saveAndNext()" id="saveNextBtn">
+                    Save &amp; Next →
+                </button>
+                <button type="button" class="btn btn-submit" onclick="submitExam()" id="submitBtn">
+                    Submit Exam
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <div class="auto-save" id="autoSaveIndicator">✓ Progress auto-saved</div>
+    <div id="focusViolationOverlay" class="focus-violation-overlay" role="alertdialog" aria-modal="true">
+        <div class="focus-alert"><h2>SECURITY WARNING</h2><p>Focus left the examination window. This incident has been recorded. A second violation submits the examination automatically.</p></div>
+    </div>
+
+    <!-- Image Click/Tap-to-Zoom Lightbox Modal -->
+    <div id="imageZoomModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="if (event.target === this) closeImageModal()">
+        <div class="modal-card zoom-card">
+            <div class="modal-head">
+                <h3>Diagram &amp; Map Inspector</h3>
+                <button type="button" class="modal-close-x" onclick="closeImageModal()" aria-label="Close">×</button>
+            </div>
+            <div class="zoom-toolbar">
+                <div class="zoom-controls">
+                    <button type="button" class="zoom-ctrl-btn" onclick="adjustImageZoom(-0.25)" aria-label="Zoom out">− Zoom Out</button>
+                    <span class="zoom-level-badge" id="zoomLevelLabel">100%</span>
+                    <button type="button" class="zoom-ctrl-btn" onclick="adjustImageZoom(0.25)" aria-label="Zoom in">+ Zoom In</button>
+                    <button type="button" class="zoom-ctrl-btn" onclick="resetImageZoom()">Reset</button>
+                </div>
+                <span style="font-size:0.76rem; color:var(--text-muted); font-weight:600;">Scroll or double-tap image to inspect details</span>
+            </div>
+            <div class="zoom-body" id="zoomBody">
+                <img id="zoomedImage" src="" alt="Enlarged question figure" ondblclick="toggleDoubleTapZoom()" />
             </div>
         </div>
-        
-        <!-- Auto-save Indicator -->
-        <div class="auto-save" id="autoSaveIndicator">Answers auto-saved</div>
+    </div>
+
+    <!-- Submit Confirmation Modal -->
+    <div id="submitConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="submitModalTitle">Confirm Final Exam Submission</h3>
+                <button type="button" class="modal-close-x" onclick="closeSubmitModal()" aria-label="Close">×</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.9rem; color:var(--text-secondary);">
+                    Review your response summary below before submitting. Once submitted, you cannot return to the examination.
+                </p>
+
+                <div class="summary-stats-grid">
+                    <div class="summary-stat-box">
+                        <div class="summary-stat-label">Total Questions</div>
+                        <div class="summary-stat-num" id="modalTotalQ">0</div>
+                    </div>
+                    <div class="summary-stat-box" style="border-left: 4px solid var(--status-answered);">
+                        <div class="summary-stat-label">Attempted (Answered)</div>
+                        <div class="summary-stat-num" style="color:var(--status-answered);" id="modalAnsweredQ">0</div>
+                    </div>
+                    <div class="summary-stat-box" style="border-left: 4px solid var(--status-not-answered);">
+                        <div class="summary-stat-label">Unattempted</div>
+                        <div class="summary-stat-num" style="color:var(--status-not-answered);" id="modalUnattemptedQ">0</div>
+                    </div>
+                    <div class="summary-stat-box" style="border-left: 4px solid var(--status-marked);">
+                        <div class="summary-stat-label">Marked for Review</div>
+                        <div class="summary-stat-num" style="color:var(--status-marked);" id="modalMarkedQ">0</div>
+                    </div>
+                </div>
+
+                <div id="modalEmptyWarning" class="modal-warn-banner hidden">
+                    Warning: You have not answered any questions yet. Are you sure you want to submit an empty response sheet?
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" onclick="closeSubmitModal()">Return to Exam</button>
+                <button type="button" class="btn btn-save-next" id="confirmSubmitBtn" onclick="confirmFinalSubmit()">Confirm &amp; Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submission Status / Result Redirect Modal -->
+    <div id="submissionStatusModal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="subStatusTitle">Submitting Examination</h3>
+            </div>
+            <div class="modal-body" style="text-align:center; padding: 28px 24px;">
+                <div id="subStatusIcon" style="font-size:2rem; margin-bottom:10px;">⏳</div>
+                <p id="subStatusMessage" style="font-size:0.95rem; color:var(--text-primary); font-weight:600;">
+                    Uploading your responses securely to the exam server...
+                </p>
+            </div>
+            <div id="subStatusActions" class="modal-foot hidden">
+                <button type="button" class="btn btn-outline" onclick="closeStatusModal()">Close</button>
+            </div>
+        </div>
     </div>
 
     <script>
-        // Global error handler to catch length property errors
-        window.addEventListener('error', (event) => {
-            console.error('=== GLOBAL ERROR CAUGHT ===');
-            console.error('Error message:', event.message);
-            console.error('Error filename:', event.filename);
-            console.error('Error line:', event.lineno);
-            console.error('Error column:', event.colno);
-            console.error('Error object:', event.error);
-            console.error('Stack trace:', event.error?.stack);
-            
-            if (event.message.includes('length')) {
-                console.error('🚨 LENGTH PROPERTY ERROR DETECTED!');
-                console.error('This is likely the source of the submission error.');
-            }
+        document.addEventListener('contextmenu', event => event.preventDefault());
+        document.addEventListener('selectstart', event => {
+            if (!event.target.matches('input, textarea')) event.preventDefault();
         });
-        
-        window.addEventListener('unhandledrejection', (event) => {
-            console.error('=== UNHANDLED PROMISE REJECTION ===');
-            console.error('Reason:', event.reason);
-            console.error('Promise:', event.promise);
+        window.addEventListener('error', e => {
+            console.error('[Global Error]', e.message, e.filename, e.lineno);
         });
-        
-        console.log('Global error handlers installed');
+        window.addEventListener('unhandledrejection', e => {
+            console.error('[Unhandled Rejection]', e.reason);
+        });
     </script>
     <script src="security-manager.js"></script>
     <script src="exam-timer.js"></script>

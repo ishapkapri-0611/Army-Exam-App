@@ -12,6 +12,7 @@ const validChannels = {
         'get-app-version',
         'get-questions',
         'get-security-status',
+        'report-violation',
         'request-auto-save'
     ],
     on: [
@@ -19,7 +20,10 @@ const validChannels = {
         'exam-data',
         'exam-stopped', 
         'server-disconnected',
-        'request-auto-save'
+        'request-auto-save',
+        'native-focus-lost',
+        'session-rejected',
+        'session-released'
     ],
     send: [
         'close-app',
@@ -261,6 +265,7 @@ const electronAPI = {
     logSecurityEvent: safeLogSecurityEvent,
 
     getSecurityStatus: createSafeInvoke('get-security-status'),
+    reportViolation: createSafeInvoke('report-violation'),
 
     // Application Info
     getAppVersion: createSafeInvoke('get-app-version'),
@@ -274,6 +279,9 @@ const electronAPI = {
     onExamStopped: createSafeOn('exam-stopped'),
     onServerDisconnected: createSafeOn('server-disconnected'),
     onAutoSaveRequest: createSafeOn('request-auto-save'),
+    onNativeFocusLost: createSafeOn('native-focus-lost'),
+    onSessionRejected: createSafeOn('session-rejected'),
+    onSessionReleased: createSafeOn('session-released'),
 
     // Application Control
     closeApp: createSafeSend('close-app'),

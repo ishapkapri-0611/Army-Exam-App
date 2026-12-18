@@ -3,1644 +3,1271 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Army Exam Invigilator</title>
+    <title>Army Exam Invigilator — Command Control Panel</title>
     <style>
-        /* Reset and Base Styles */
-        * {
+        :root {
+            --olive-primary:   #3B5323;
+            --olive-hover:     #2F431B;
+            --olive-tint:      #F0F4EB;
+            --olive-border:    #C5D4B4;
+            --navy-command:    #1B263B;
+            --navy-surface:    #24344D;
+            --canvas-bg:       #F8FAFC;
+            --card-bg:         #FFFFFF;
+            --border-slate:    #E2E8F0;
+            --border-strong:   #CBD5E1;
+            --text-primary:    #0F172A;
+            --text-secondary:  #475569;
+            --text-muted:      #64748B;
+            --status-answered: #16A34A;
+            --status-danger:   #DC2626;
+            --status-marked:   #7C3AED;
+            --status-amber:    #D97706;
+            --shadow-card:     0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(27, 38, 59, 0.04);
+        }
+
+        *, *::before, *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
-        :root {
-            --primary-color: #1a365d;
-            --secondary-color: #d4af37;
-            --success-color: #38a169;
-            --danger-color: #e53e3e;
-            --warning-color: #d69e2e;
-            --info-color: #3182ce;
-            --dark-color: #2d3748;
-            --light-color: #f7fafc;
-            --text-color: #2d3748;
-            --text-light: #718096;
-            --border-color: #e2e8f0;
-            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-        }
-        
+
+        html { overflow-y: scroll; }
+
         body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            background: linear-gradient(135deg, #0f1f3d 0%, #1a365d 100%);
-            color: white;
+            font-family: 'Inter', 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--canvas-bg);
+            color: var(--text-primary);
             min-height: 100vh;
             line-height: 1.6;
+            padding-bottom: 58px;
+            -webkit-font-smoothing: antialiased;
         }
-        
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        
-        /* Header Styles */
-        .header {
-            background: linear-gradient(135deg, rgba(212, 175, 55, 0.1) 0%, rgba(212, 175, 55, 0.05) 100%);
-            padding: 30px 40px;
-            margin-bottom: 30px;
-            border-radius: 20px;
-            border: 1px solid rgba(212, 175, 55, 0.2);
-            backdrop-filter: blur(10px);
-            text-align: center;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #d4af37, #b8941f);
-        }
-        
-        .logo {
-            font-size: 2.8em;
-            font-weight: 800;
-            color: #d4af37;
-            text-shadow: 0 2px 10px rgba(212, 175, 55, 0.3);
-            margin-bottom: 8px;
-            letter-spacing: 1px;
-        }
-        
-        .subtitle {
-            font-size: 1.2em;
-            color: #a0aec0;
-            font-weight: 300;
-            opacity: 0.9;
-        }
-        
-        .header-badge {
-            position: absolute;
-            top: 20px;
-            right: 30px;
-            background: rgba(212, 175, 55, 0.2);
-            color: #d4af37;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 0.9em;
-            font-weight: 600;
-            border: 1px solid rgba(212, 175, 55, 0.3);
-        }
-        
-        /* Main Grid Layout */
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: 1fr 400px;
-            gap: 25px;
-            margin-bottom: 25px;
-        }
-        
-        .main-content {
-            display: flex;
-            flex-direction: column;
-            gap: 25px;
-        }
-        
-        .sidebar {
-            display: flex;
-            flex-direction: column;
-            gap: 25px;
-        }
-        
-        /* Card Styles */
-        .card {
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
-            padding: 30px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            transition: all 0.3s ease;
-            position: relative;
-        }
-        
-        .card:hover {
-            transform: translateY(-2px);
-            border-color: rgba(212, 175, 55, 0.3);
-        }
-        
-        .card-header {
+
+        /* ═══ SCROLLBAR ═══ */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+
+        /* ═══ TOP COMMAND HEADER ═══ */
+        .top-header {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            border-bottom: 3px solid var(--olive-primary);
+            padding: 0 28px;
+            height: 64px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 25px;
-        }
-        
-        .card-title {
-            font-size: 1.5em;
-            font-weight: 700;
-            color: #d4af37;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        
-        .card-title i {
-            font-size: 1.3em;
-        }
-        
-        .card-badge {
-            background: rgba(212, 175, 55, 0.2);
-            color: #d4af37;
-            padding: 6px 12px;
-            border-radius: 12px;
-            font-size: 0.85em;
-            font-weight: 600;
-        }
-        
-        /* Status Indicators */
-        .status-container {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 20px;
-            padding: 20px;
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 12px;
-            border-left: 4px solid;
-        }
-        
-        .status-online { border-left-color: #38a169; }
-        .status-offline { border-left-color: #e53e3e; }
-        .status-connecting { border-left-color: #d69e2e; }
-        
-        .status-indicator {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            position: relative;
-        }
-        
-        .status-online .status-indicator { 
-            background: #38a169;
-            box-shadow: 0 0 15px #38a169;
-            animation: pulse 2s infinite;
-        }
-        
-        .status-offline .status-indicator { 
-            background: #e53e3e;
-            box-shadow: 0 0 15px #e53e3e;
-        }
-        
-        .status-connecting .status-indicator { 
-            background: #d69e2e;
-            box-shadow: 0 0 15px #d69e2e;
-            animation: pulse 1s infinite;
-        }
-        
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.5; }
-            100% { opacity: 1; }
-        }
-        
-        /* Progress Bar */
-        .progress-container {
-            margin: 25px 0;
-        }
-        
-        .progress-header {
-            display: flex;
-            justify-content: between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-        
-        .progress-label {
-            font-weight: 600;
-            color: #a0aec0;
-        }
-        
-        .progress-value {
-            font-weight: 700;
-            color: #d4af37;
-        }
-        
-        .progress-bar {
-            width: 100%;
-            height: 12px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
-            overflow: hidden;
-        }
-        
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #38a169, #48bb78);
-            border-radius: 10px;
-            transition: width 0.5s ease;
-            width: 0%;
-            position: relative;
-        }
-        
-        .progress-fill::after {
-            content: '';
-            position: absolute;
+            position: sticky;
             top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
-            animation: shimmer 2s infinite;
+            z-index: 200;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
         }
-        
-        @keyframes shimmer {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(100%); }
-        }
-        
-        /* Button Styles */
-        .btn-group {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
+
+        .brand {
+            display: flex;
+            align-items: center;
             gap: 12px;
-            margin: 20px 0;
         }
-        
-        .btn {
-            padding: 14px 20px;
-            border: none;
-            border-radius: 12px;
-            font-size: 1em;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
+
+        .brand-emblem {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            background: var(--olive-primary);
+            border: 1px solid rgba(255, 255, 255, 0.24);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            position: relative;
-            overflow: hidden;
+            flex-shrink: 0;
         }
-        
-        .btn::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-            transition: left 0.5s;
+
+        .brand-name {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            line-height: 1.25;
+            letter-spacing: 0.2px;
         }
-        
-        .btn:hover::before {
-            left: 100%;
+
+        .brand-sub {
+            font-size: 0.74rem;
+            color: #CBD5E1;
         }
-        
-        .btn-primary {
-            background: linear-gradient(135deg, #d4af37, #b8941f);
-            color: #1a202c;
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
-        
-        .btn-primary:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(212, 175, 55, 0.4);
-        }
-        
-        .btn-danger {
-            background: linear-gradient(135deg, #e53e3e, #c53030);
-            color: white;
-        }
-        
-        .btn-secondary {
+
+        .version-badge {
             background: rgba(255, 255, 255, 0.1);
-            color: white;
+            color: #E2E8F0;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
             border: 1px solid rgba(255, 255, 255, 0.2);
         }
-        
-        .btn-success {
-            background: linear-gradient(135deg, #38a169, #2f855a);
-            color: white;
+
+        .header-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #E2E8F0;
+            font-size: 0.8rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 6px;
+            transition: background-color 0.2s, border-color 0.2s, color 0.2s;
         }
-        
+
+        .header-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.4);
+            color: #FFFFFF;
+        }
+
+        /* ═══ PAGE LAYOUT ═══ */
+        .page-wrap {
+            max-width: 1420px;
+            margin: 0 auto;
+            padding: 24px 28px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 360px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .main-col, .side-col {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ═══ CARDS ═══ */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow-card);
+        }
+
+        .card-head {
+            padding: 15px 22px;
+            border-bottom: 1px solid var(--border-slate);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #F1F5F9;
+        }
+
+        .card-title {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: var(--navy-command);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            letter-spacing: 0.2px;
+        }
+
+        .card-title-icon {
+            font-size: 1.05rem;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .badge-gold    { background: var(--olive-tint); color: var(--olive-primary); border: 1px solid var(--olive-border); }
+        .badge-success { background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
+        .badge-danger  { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+        .badge-warning { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+
+        .card-body { padding: 20px 22px; }
+
+        /* ═══ SERVER STATUS ═══ */
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 16px;
+            border-radius: 8px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-left: 4px solid;
+            margin-bottom: 16px;
+        }
+
+        .status-online     { border-left-color: var(--status-answered); background: #F0FDF4; }
+        .status-offline    { border-left-color: var(--status-danger); background: #FEF2F2; }
+        .status-connecting { border-left-color: var(--status-amber); background: #FFFBEB; }
+
+        .status-indicator {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        .status-online .status-indicator     { background: var(--status-answered); box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); animation: pulse 2s infinite; }
+        .status-offline .status-indicator    { background: var(--status-danger); }
+        .status-connecting .status-indicator { background: var(--status-amber); animation: pulse 0.8s infinite; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+        #serverStatusText {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            flex: 1;
+        }
+
+        /* Progress */
+        .progress-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+        }
+
+        .progress-label { color: var(--text-secondary); font-weight: 600; }
+        #progressValue  { color: var(--olive-primary); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+        .progress-bar {
+            height: 7px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 18px;
+        }
+
+        #serverProgress {
+            height: 100%;
+            background: var(--status-answered);
+            border-radius: 999px;
+            transition: width 0.45s ease;
+            width: 0%;
+        }
+
+        /* Button Grids */
+        .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .btn {
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 0.2px;
+            transition: background-color 0.18s, border-color 0.18s, transform 0.12s, box-shadow 0.18s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            font-family: inherit;
+            border: 1.5px solid transparent;
+        }
+
+        .btn-gold {
+            background: var(--olive-primary);
+            border-color: var(--olive-primary);
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(59, 83, 35, 0.2);
+        }
+        .btn-gold:hover:not(:disabled) {
+            background: var(--olive-hover);
+            border-color: var(--olive-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-danger {
+            background: var(--status-danger);
+            border-color: var(--status-danger);
+            color: #FFFFFF;
+        }
+        .btn-danger:hover:not(:disabled) {
+            background: #B91C1C;
+            border-color: #B91C1C;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: var(--navy-command);
+            border-color: var(--navy-command);
+            color: #FFFFFF;
+        }
+        .btn-success:hover:not(:disabled) {
+            background: #0F172A;
+            border-color: #0F172A;
+            transform: translateY(-1px);
+        }
+
+        .btn-ghost {
+            background: #FFFFFF;
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+        }
+        .btn-ghost:hover:not(:disabled) {
+            background: #F1F5F9;
+            border-color: var(--navy-command);
+        }
+
         .btn:disabled {
-            opacity: 0.5;
+            opacity: 0.42;
             cursor: not-allowed;
             transform: none !important;
             box-shadow: none !important;
         }
-        
-        .btn:disabled::before {
-            display: none;
-        }
-        
-        /* Monitoring Dashboard */
-        .metrics-grid {
+
+        /* ═══ UPLOAD SECTIONS ═══ */
+        .upload-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin: 25px 0;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
         }
-        
-        .metric-card {
-            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
-            padding: 25px;
-            border-radius: 12px;
-            text-align: center;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: transform 0.3s ease;
+
+        .upload-block {
+            background: var(--canvas-bg);
+            border: 1.5px dashed var(--border-strong);
+            border-radius: 10px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: border-color 0.2s, background-color 0.2s;
         }
-        
-        .metric-card:hover {
-            transform: translateY(-3px);
-            border-color: rgba(212, 175, 55, 0.3);
+
+        .upload-block:hover {
+            border-color: var(--olive-primary);
+            background: var(--olive-tint);
         }
-        
-        .metric-icon {
-            font-size: 2.5em;
-            margin-bottom: 10px;
-            opacity: 0.8;
+
+        .upload-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 12px;
         }
-        
-        .metric-value {
-            font-size: 2.2em;
-            font-weight: 800;
-            margin: 10px 0;
-            color: #d4af37;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-        }
-        
-        .metric-label {
-            font-size: 0.9em;
-            color: #a0aec0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+
+        .upload-icon { font-size: 1.4rem; line-height: 1.2; }
+        .upload-name { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); }
+        .upload-hint { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+
+        .upload-status {
+            margin-top: 10px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.78rem;
             font-weight: 600;
         }
-        
-        /* File Upload */
-        .upload-section {
-            background: rgba(255, 255, 255, 0.05);
-            padding: 25px;
-            border-radius: 12px;
-            margin: 15px 0;
-            border: 2px dashed rgba(255, 255, 255, 0.2);
-            transition: border-color 0.3s ease;
-        }
-        
-        .upload-section:hover {
-            border-color: rgba(212, 175, 55, 0.5);
-        }
-        
-        .upload-header {
+
+        .status-pending { background: #FEF3C7; color: #92400E; border-left: 3px solid var(--status-amber); }
+        .status-success { background: #DCFCE7; color: #166534; border-left: 3px solid var(--status-answered); }
+        .status-error   { background: #FEE2E2; color: #991B1B; border-left: 3px solid var(--status-danger); }
+
+        .duration-row {
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 15px;
-        }
-        
-        .upload-icon {
-            font-size: 1.5em;
-            color: #d4af37;
-        }
-        
-        .upload-info {
-            color: #a0aec0;
-            font-size: 0.9em;
-            margin-bottom: 15px;
-            line-height: 1.5;
-        }
-        
-        .upload-status {
-            margin-top: 15px;
-            padding: 12px;
+            gap: 14px;
+            padding: 13px 16px;
+            margin-top: 14px;
+            background: var(--canvas-bg);
             border-radius: 8px;
-            font-size: 0.9em;
-            font-weight: 600;
-            transition: all 0.3s ease;
+            border: 1px solid var(--border-slate);
         }
-        
-        .status-success {
-            background: rgba(56, 161, 105, 0.2);
-            color: #38a169;
-            border-left: 4px solid #38a169;
+
+        .duration-label { font-size: 0.86rem; color: var(--text-primary); font-weight: 700; flex: 1; }
+
+        #examDuration {
+            width: 88px;
+            padding: 7px 10px;
+            border-radius: 7px;
+            border: 1.5px solid var(--border-strong);
+            background: #FFFFFF;
+            color: var(--navy-command);
+            font-size: 1rem;
+            font-weight: 800;
+            text-align: center;
+            font-family: inherit;
+            font-variant-numeric: tabular-nums;
         }
-        
-        .status-error {
-            background: rgba(229, 62, 62, 0.2);
-            color: #e53e3e;
-            border-left: 4px solid #e53e3e;
+
+        #examDuration:focus {
+            outline: none;
+            border-color: var(--olive-primary);
+            box-shadow: 0 0 0 3px rgba(59, 83, 35, 0.14);
         }
-        
-        .status-pending {
-            background: rgba(214, 158, 46, 0.2);
-            color: #d69e2e;
-            border-left: 4px solid #d69e2e;
+
+        .duration-unit { font-size: 0.82rem; color: var(--text-muted); font-weight: 600; }
+
+        /* ═══ METRICS ═══ */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 18px;
         }
-        
-        /* Candidates Table */
-        .candidates-table-container {
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 12px;
-            overflow: hidden;
-            margin: 20px 0;
+
+        .metric-tile {
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 10px;
+            padding: 14px 12px;
+            text-align: center;
+            transition: border-color 0.2s;
         }
-        
-        .table-header {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 20px;
+
+        .metric-tile:hover { border-color: var(--olive-border); }
+        .metric-icon { font-size: 1.35rem; margin-bottom: 4px; }
+        .metric-value {
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: var(--navy-command);
+            line-height: 1.15;
+            margin-bottom: 3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .metric-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            font-weight: 700;
+        }
+
+        /* ═══ TABLE ═══ */
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 10px;
+            border: 1px solid var(--border-slate);
+            background: #FFFFFF;
+        }
+
+        .table-top {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            padding: 12px 18px;
+            background: var(--canvas-bg);
+            border-bottom: 1px solid var(--border-slate);
         }
-        
-        .table-title {
-            font-size: 1.2em;
-            font-weight: 700;
-            color: #d4af37;
-        }
-        
+
+        .table-top-title { font-size: 0.85rem; font-weight: 700; color: var(--navy-command); }
+        #lastUpdate { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
         .candidates-table {
             width: 100%;
             border-collapse: collapse;
         }
-        
+
         .candidates-table th {
-            background: rgba(255, 255, 255, 0.08);
-            padding: 15px 20px;
+            padding: 11px 16px;
             text-align: left;
-            font-weight: 600;
-            color: #d4af37;
-            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            background: #F8FAFC;
+            border-bottom: 1px solid var(--border-slate);
+            white-space: nowrap;
         }
-        
+
         .candidates-table td {
-            padding: 15px 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 12px 16px;
+            font-size: 0.85rem;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-slate);
+            vertical-align: middle;
         }
-        
-        .candidates-table tr:hover {
-            background: rgba(255, 255, 255, 0.03);
-        }
-        
-        .progress-cell {
-            min-width: 120px;
-        }
-        
+
+        .candidates-table tr:last-child td { border-bottom: none; }
+        .candidates-table tbody tr:hover td { background: #F8FAFC; }
+
+        .progress-cell { min-width: 130px; }
         .progress-mini {
-            width: 100%;
             height: 6px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 3px;
+            background: #E2E8F0;
+            border-radius: 999px;
             overflow: hidden;
-            margin: 5px 0;
+            margin-top: 5px;
         }
-        
+
         .progress-mini-fill {
             height: 100%;
-            background: linear-gradient(90deg, #38a169, #48bb78);
-            border-radius: 3px;
+            background: var(--olive-primary);
+            border-radius: 999px;
         }
-        
+
         .status-badge {
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.8em;
-            font-weight: 600;
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
         }
-        
-        .status-active {
-            background: rgba(56, 161, 105, 0.2);
-            color: #38a169;
-        }
-        
-        .status-inactive {
-            background: rgba(229, 62, 62, 0.2);
-            color: #e53e3e;
-        }
-        
-        .status-completed {
-            background: rgba(66, 153, 225, 0.2);
-            color: #4299e1;
-        }
-        
-        /* Log Container */
-        .log-container {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 12px;
-            padding: 20px;
-            margin-top: 20px;
-            max-height: 300px;
-            overflow-y: auto;
-            font-family: 'JetBrains Mono', 'Fira Code', monospace;
-            font-size: 0.85em;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        
-        .log-entry {
-            margin-bottom: 10px;
-            padding: 8px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+        .status-active    { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+        .status-inactive  { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+        .status-completed { background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
+
+        /* ═══ SIDEBAR ═══ */
+        .action-list { display: flex; flex-direction: column; gap: 8px; }
+
+        .action-row {
             display: flex;
             align-items: center;
             gap: 12px;
-        }
-        
-        .log-time {
-            color: #a0aec0;
-            font-size: 0.8em;
-            min-width: 80px;
-        }
-        
-        .log-message {
-            flex: 1;
-        }
-        
-        /* Quick Actions */
-        .quick-actions {
-            display: grid;
-            gap: 15px;
-        }
-        
-        .action-card {
-            background: rgba(255, 255, 255, 0.05);
-            padding: 20px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
+            padding: 12px 14px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 9px;
             cursor: pointer;
+            transition: border-color 0.18s, background-color 0.18s;
         }
-        
-        .action-card:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(212, 175, 55, 0.3);
-            transform: translateY(-2px);
+
+        .action-row:hover {
+            background: var(--olive-tint);
+            border-color: var(--olive-border);
         }
-        
-        .action-icon {
-            font-size: 2em;
-            margin-bottom: 10px;
-            color: #d4af37;
+
+        .action-row-icon { font-size: 1.35rem; flex-shrink: 0; }
+        .action-row-title { font-size: 0.86rem; font-weight: 700; color: var(--text-primary); }
+        .action-row-desc  { font-size: 0.74rem; color: var(--text-muted); line-height: 1.35; }
+
+        .sys-list { display: flex; flex-direction: column; gap: 8px; }
+        .sys-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 9px 14px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 8px;
+            font-size: 0.82rem;
         }
-        
-        .action-title {
-            font-weight: 600;
+        .sys-label { color: var(--text-secondary); font-weight: 600; }
+        .sys-value { font-weight: 800; color: var(--navy-command); font-variant-numeric: tabular-nums; }
+
+        .log-scroll {
+            background: #0F172A;
+            border-radius: 8px;
+            border: 1px solid var(--border-slate);
+            max-height: 230px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.76rem;
+        }
+
+        #logContainer { padding: 10px 12px; }
+
+        .log-entry {
+            display: flex;
+            gap: 10px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            align-items: flex-start;
+        }
+
+        .log-entry:last-child { border-bottom: none; }
+        .log-time { color: #94A3B8; min-width: 68px; flex-shrink: 0; }
+        .log-message { flex: 1; color: #E2E8F0; line-height: 1.4; word-break: break-word; }
+
+        .log-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn-sm {
+            flex: 1;
+            padding: 7px 10px;
+            font-size: 0.78rem;
+        }
+
+        /* ═══ FIXED FOOTER ═══ */
+        .site-footer {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            height: 44px;
+            background: #FFFFFF;
+            border-top: 1px solid var(--border-slate);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 28px;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            z-index: 300;
+        }
+
+        .footer-links { display: flex; gap: 16px; }
+        .footer-link {
+            background: none;
+            border: none;
+            color: var(--olive-primary);
+            cursor: pointer;
+            font-size: inherit;
+            font-weight: 700;
+            font-family: inherit;
+        }
+        .footer-link:hover { text-decoration: underline; }
+
+        /* ═══ OVERLAYS & MODALS ═══ */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .loading-overlay.show { display: flex !important; }
+
+        .loading-content {
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            padding: 32px 36px;
+            text-align: center;
+            min-width: 300px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+        }
+
+        .loading-icon { font-size: 2.5rem; margin-bottom: 12px; animation: spin 2s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-content h3 { color: var(--navy-command); margin-bottom: 4px; font-size: 1.05rem; }
+        .loading-content p  { color: var(--text-secondary); font-size: 0.85rem; }
+
+        .loading-bar {
+            margin: 18px auto 0;
+            width: 210px;
+            height: 4px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .loading-progress {
+            height: 100%;
+            background: var(--olive-primary);
+            animation: slide 1.5s ease-in-out infinite alternate;
+        }
+        @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+        /* Notification Toast */
+        .notification-toast {
+            display: none;
+            position: fixed;
+            top: 76px;
+            right: 20px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-left: 4px solid var(--olive-primary);
+            border-radius: 10px;
+            padding: 14px 18px;
+            max-width: 360px;
+            z-index: 500;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+        }
+
+        .notification-toast.show { display: block !important; animation: slideIn 0.25s ease; }
+        @keyframes slideIn { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .notification-content { display: flex; align-items: flex-start; gap: 12px; }
+        .notification-icon { font-size: 1.35rem; }
+        .notification-text h4 { font-size: 0.88rem; color: var(--text-primary); margin-bottom: 2px; }
+        .notification-text p  { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; }
+        .notification-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem; margin-left: auto; }
+
+        /* Info Modal */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-box {
+            width: 100%;
+            max-width: 460px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+        }
+
+        .modal-head {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 3px solid var(--olive-primary);
+        }
+        .modal-head h3 { font-size: 0.98rem; font-weight: 700; }
+        .modal-close-btn { background: none; border: none; color: #CBD5E1; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 20px; font-size: 0.88rem; color: var(--text-secondary); white-space: pre-line; line-height: 1.6; }
+        .modal-foot { padding: 12px 20px; background: var(--canvas-bg); border-top: 1px solid var(--border-slate); display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* ═══ QUESTION BANK & EDITOR ═══ */
+        .qb-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .qb-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 360px;
+            overflow-y: auto;
+        }
+
+        .qb-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 14px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 9px;
+        }
+
+        .qb-item-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .qb-item-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .qb-item-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+
+        .qb-pill {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            color: var(--text-secondary);
+        }
+
+        .qb-pill-img {
+            background: var(--olive-tint);
+            border-color: var(--olive-border);
+            color: var(--olive-primary);
+        }
+
+        .qb-item-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .modal-box.wide {
+            max-width: 660px;
+        }
+
+        .q-form-body {
+            padding: 20px 22px;
+            max-height: 75vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .q-form-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .q-options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .q-field label {
+            display: block;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--text-secondary);
             margin-bottom: 5px;
-            color: #d4af37;
         }
-        
-        .action-desc {
-            font-size: 0.9em;
-            color: #a0aec0;
-            line-height: 1.4;
+
+        .q-input, .q-textarea, .q-select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid var(--border-strong);
+            border-radius: 7px;
+            font-family: inherit;
+            font-size: 0.88rem;
+            color: var(--text-primary);
+            background: #FFFFFF;
         }
-        
-        /* Responsive Design */
-        @media (max-width: 1200px) {
-            .dashboard-grid {
+
+        .q-textarea {
+            min-height: 76px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .q-input:focus, .q-textarea:focus, .q-select:focus {
+            outline: none;
+            border-color: var(--olive-primary);
+            box-shadow: 0 0 0 3px rgba(59, 83, 35, 0.12);
+        }
+
+        /* Drag & Drop Image Upload */
+        .img-dropzone {
+            border: 2px dashed var(--border-strong);
+            border-radius: 10px;
+            background: var(--canvas-bg);
+            padding: 18px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.18s, background-color 0.18s;
+        }
+
+        .img-dropzone:hover, .img-dropzone.drag-over {
+            border-color: var(--olive-primary);
+            background: var(--olive-tint);
+        }
+
+        .img-dropzone-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--navy-command);
+            margin-bottom: 3px;
+        }
+
+        .img-dropzone-sub {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .img-preview-box {
+            margin-top: 10px;
+            border: 1px solid var(--border-slate);
+            border-radius: 10px;
+            padding: 12px;
+            background: #FFFFFF;
+            display: none;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .img-preview-box.visible {
+            display: flex;
+        }
+
+        .img-preview-thumb {
+            width: 112px;
+            height: 82px;
+            object-fit: contain;
+            border-radius: 6px;
+            border: 1px solid var(--border-slate);
+            background: var(--canvas-bg);
+            flex-shrink: 0;
+        }
+
+        .img-preview-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .img-preview-meta {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .q-form-error {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--status-danger);
+            min-height: 18px;
+        }
+
+        @media (max-width: 640px) {
+            .q-form-row, .q-options-grid {
                 grid-template-columns: 1fr;
             }
-            
-            .sidebar {
-                grid-row: 1;
-            }
         }
-        
-        @media (max-width: 768px) {
-            .container {
-                padding: 15px;
-            }
-            
-            .header {
-                padding: 20px;
-            }
-            
-            .logo {
-                font-size: 2.2em;
-            }
-            
-            .btn-group {
-                grid-template-columns: 1fr;
-            }
-            
-            .metrics-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            
-            .card {
-                padding: 20px;
-            }
+
+        /* Responsive */
+        @media (max-width: 1120px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
         }
-        
-        @media (max-width: 480px) {
-            .metrics-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .header-badge {
-                position: static;
-                margin-top: 10px;
-                display: inline-block;
-            }
+
+        @media (max-width: 760px) {
+            .page-wrap { padding: 16px; }
+            .upload-grid { grid-template-columns: 1fr; }
+            .metrics-row { grid-template-columns: repeat(2, 1fr); }
+            .btn-grid-2  { grid-template-columns: 1fr; }
+            .version-badge { display: none; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <div class="header">
-            <div class="logo">🇮🇳 Army Exam Invigilator</div>
-            <div class="subtitle">Secure Military Examination Management System</div>
-            <div class="header-badge">Version 2.0 • Production Ready</div>
+    <!-- Top Header -->
+    <header class="top-header">
+        <div class="brand">
+            <div class="brand-emblem" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2">
+                    <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="brand-name">Army Exam Invigilator</div>
+                <div class="brand-sub">Examination Command &amp; Control Panel</div>
+            </div>
         </div>
-        
-        <!-- Main Dashboard Grid -->
+        <div class="header-right">
+            <span class="version-badge">v3.0 · Production</span>
+            <button type="button" class="header-btn" onclick="showAboutDialog()">About</button>
+            <button type="button" class="header-btn" onclick="showSupportDialog()">Support</button>
+        </div>
+    </header>
+
+    <div class="page-wrap">
         <div class="dashboard-grid">
-            <!-- Main Content -->
-            <div class="main-content">
-                <!-- Server Control Card -->
+            <!-- MAIN COLUMN -->
+            <div class="main-col">
+
+                <!-- Server Control -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">🛡️ Server Control Center</div>
-                        <div class="card-badge" id="serverBadge">OFFLINE</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">🛡️</span> Server Control</div>
+                        <span class="badge badge-danger" id="serverBadge">OFFLINE</span>
                     </div>
-                    
-                    <div class="status-container status-offline" id="statusContainer">
-                        <div class="status-indicator"></div>
-                    <div id="serverStatusText">Server Status: Offline</div>
-                </div>
-                <button class="btn btn-primary" onclick="startExam()" id="startExamBtn" style="margin-top: 15px;">
-                    <span>🚀</span>
-                    <span>Start Exam</span>
-                </button>
-                
-                <div class="progress-container">
-                    <div class="progress-header">
-                        <span class="progress-label">System Status</span>
-                            <span class="progress-value" id="progressValue">0%</span>
+                    <div class="card-body">
+                        <div class="status-row status-offline" id="statusContainer">
+                            <div class="status-indicator"></div>
+                            <div id="serverStatusText">Server Status: Offline</div>
+                        </div>
+
+                        <div class="progress-row">
+                            <span class="progress-label">System Readiness</span>
+                            <span id="progressValue">0%</span>
                         </div>
                         <div class="progress-bar">
-                            <div class="progress-fill" id="serverProgress"></div>
+                            <div id="serverProgress"></div>
                         </div>
-                    </div>
-                    
-                    <div class="btn-group">
-                        <button class="btn btn-primary" onclick="startServer()" id="startBtn">
-                            <span>🚀</span>
-                            <span>Start Exam Server</span>
-                        </button>
-                        <button class="btn btn-danger" onclick="stopServer()" id="stopBtn" disabled>
-                            <span>⏹️</span>
-                            <span>Stop Server</span>
-                        </button>
-                        <button class="btn btn-primary" onclick="exportResults()" id="exportTableBtn">
-                            <span>📊</span>
-                            <span>Export Results</span>
-                        </button>
-                        <button class="btn btn-secondary" onclick="testExport()" id="testExportBtn" style="margin-left: 10px;">
-                            <span>🧪</span>
-                            <span>Test Export</span>
-                        </button>
+
+                        <div class="btn-grid-2">
+                            <button type="button" class="btn btn-gold" onclick="startServer()" id="startBtn">
+                                🚀 Start Exam Server
+                            </button>
+                            <button type="button" class="btn btn-danger" onclick="stopServer()" id="stopBtn" disabled>
+                                ⏹ Stop Server
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="startExam()" id="startExamBtn">
+                                ▶ Start Exam
+                            </button>
+                            <button type="button" class="btn btn-ghost" onclick="exportResults()" id="exportTableBtn">
+                                📊 Export Results
+                            </button>
+                        </div>
                     </div>
                 </div>
-                
-                <!-- File Upload Card -->
+
+                <!-- Exam Configuration -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">📁 Exam Configuration</div>
-                        <div class="card-badge" id="uploadBadge">READY</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">📁</span> Exam Configuration</div>
+                        <span class="badge badge-gold" id="uploadBadge">READY</span>
                     </div>
-                    
-                    <div class="upload-section">
-                        <div class="upload-header">
-                            <div class="upload-icon">👥</div>
-                            <div>
-                                <div style="font-weight: 600; margin-bottom: 4px;">Candidates List</div>
-                                <div class="upload-info">Upload DOCX file with format: JC543031A or 145699Z, Name, Rank, Unit</div>
+                    <div class="card-body">
+                        <div class="upload-grid">
+                            <div class="upload-block">
+                                <div>
+                                    <div class="upload-head">
+                                        <div class="upload-icon">👥</div>
+                                        <div>
+                                            <div class="upload-name">Candidates List</div>
+                                            <div class="upload-hint">DOCX · Format: JC543031A or 145699Z, Name, Rank, Unit</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-ghost" style="width:100%;" onclick="uploadUsersFile()" id="usersBtn">
+                                        📋 Select Users File
+                                    </button>
+                                </div>
+                                <div class="upload-status status-pending" id="usersStatus">No candidates file uploaded</div>
+                            </div>
+
+                            <div class="upload-block">
+                                <div>
+                                    <div class="upload-head">
+                                        <div class="upload-icon">📝</div>
+                                        <div>
+                                            <div class="upload-name">Exam Questions</div>
+                                            <div class="upload-hint">DOCX · MCQ / True-False · Supports embedded images</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-ghost" style="width:100%;" onclick="uploadQuestionsFile()" id="questionsBtn">
+                                        📄 Select Questions File
+                                    </button>
+                                </div>
+                                <div class="upload-status status-pending" id="questionsStatus">No questions file uploaded</div>
                             </div>
                         </div>
-                        <button class="btn btn-secondary" onclick="uploadUsersFile()" id="usersBtn">
-                            <span>📋</span>
-                            <span>Select Users File</span>
-                        </button>
-                        <div class="upload-status status-pending" id="usersStatus">
-                            No users file uploaded
+
+                        <div class="duration-row">
+                            <div class="duration-label">⏱ Exam Duration</div>
+                            <input type="number" id="examDuration" value="60" min="5" max="300" />
+                            <span class="duration-unit">minutes</span>
                         </div>
-                    </div>
-                    
-                    <div class="upload-section">
-                        <div class="upload-header">
-                            <div class="upload-icon">❓</div>
-                            <div>
-                                <div style="font-weight: 600; margin-bottom: 4px;">Exam Questions</div>
-                                <div class="upload-info">Upload DOCX with MCQ/TrueFalse questions and marks [2 marks]</div>
-                            </div>
-                        </div>
-                        <button class="btn btn-secondary" onclick="uploadQuestionsFile()" id="questionsBtn">
-                            <span>📝</span>
-                            <span>Select Questions File</span>
-                        </button>
-                        <div class="upload-status status-pending" id="questionsStatus">
-                            No questions file uploaded
-                        </div>
-                    </div>
-                    
-                    <div style="margin-top: 20px;">
-                        <label style="font-weight: 600; display: block; margin-bottom: 10px;">⏱️ Exam Duration</label>
-                        <input type="number" id="examDuration" value="60" min="5" max="180" 
-                               style="padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); 
-                                      background: rgba(255,255,255,0.1); color: white; width: 120px;">
-                        <span style="margin-left: 10px; color: #a0aec0;">minutes</span>
                     </div>
                 </div>
-                
-                <!-- Live Monitoring Card -->
+
+                <!-- Question Bank & Editor -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">👥 Live Candidate Monitoring</div>
-                        <div class="card-badge" id="monitoringBadge">0 CANDIDATES</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">🖼️</span> Question Bank &amp; Image Editor</div>
+                        <span class="badge badge-gold" id="questionBankBadge">0 QUESTIONS</span>
                     </div>
-                    
-                    <div class="metrics-grid">
-                        <div class="metric-card">
-                            <div class="metric-icon">👤</div>
-                            <div class="metric-value" id="totalCandidates">0</div>
-                            <div class="metric-label">Total Connected</div>
+                    <div class="card-body">
+                        <div class="qb-toolbar">
+                            <span style="font-size:0.82rem; color:var(--text-secondary);">
+                                Add or edit questions with maps, diagrams, and non-verbal reasoning figures.
+                            </span>
+                            <button type="button" class="btn btn-gold" onclick="openQuestionModal()">
+                                + Add Question
+                            </button>
                         </div>
-                        
-                        <div class="metric-card">
-                            <div class="metric-icon">🟢</div>
-                            <div class="metric-value" id="activeCandidates">0</div>
-                            <div class="metric-label">Active Now</div>
-                        </div>
-                        
-                        <div class="metric-card">
-                            <div class="metric-icon">📊</div>
-                            <div class="metric-value" id="averageProgress">0%</div>
-                            <div class="metric-label">Avg Progress</div>
-                        </div>
-                        
-                        <div class="metric-card">
-                            <div class="metric-icon">🚨</div>
-                            <div class="metric-value" id="securityEvents">0</div>
-                            <div class="metric-label">Security Alerts</div>
+
+                        <div id="questionBankList" class="qb-list">
+                            <div style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem; background:var(--canvas-bg); border:1px solid var(--border-slate); border-radius:8px;">
+                                Start the Exam Server or upload a DOCX file to view and edit questions.
+                            </div>
                         </div>
                     </div>
-                    
-                    <div class="candidates-table-container">
-                        <div class="table-header">
-                            <div class="table-title">Connected Candidates</div>
-                            <div style="color: #a0aec0; font-size: 0.9em;" id="lastUpdate">Last update: --:--:--</div>
+                </div>
+
+                <!-- Live Monitoring -->
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">📡</span> Live Candidate Monitoring</div>
+                        <span class="badge badge-gold" id="monitoringBadge">0 CANDIDATES</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="metrics-row">
+                            <div class="metric-tile">
+                                <div class="metric-icon">👤</div>
+                                <div class="metric-value" id="totalCandidates">0</div>
+                                <div class="metric-label">Total</div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="metric-icon">🟢</div>
+                                <div class="metric-value" id="activeCandidates">0</div>
+                                <div class="metric-label">Active</div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="metric-icon">📊</div>
+                                <div class="metric-value" id="averageProgress">0%</div>
+                                <div class="metric-label">Avg Progress</div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="metric-icon">🚨</div>
+                                <div class="metric-value" id="securityEvents">0</div>
+                                <div class="metric-label">Alerts</div>
+                            </div>
                         </div>
-                        <table class="candidates-table">
-                            <thead>
-                                <tr>
-                                    <th>Army Number</th>
-                                    <th>Name & Rank</th>
-                                    <th>Progress</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="candidatesTableBody">
-                                <tr>
-                                    <td colspan="5" class="text-center" style="padding: 40px; color: #a0aec0;">
-                                        <div style="font-size: 1.2em; margin-bottom: 10px;">👥</div>
-                                        <div>No candidates connected</div>
-                                        <div style="font-size: 0.9em; margin-top: 5px;">Start server to begin monitoring</div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+
+                        <div class="table-wrap">
+                            <div class="table-top">
+                                <div class="table-top-title">Connected Candidates</div>
+                                <div id="lastUpdate">Last update: —</div>
+                            </div>
+                            <table class="candidates-table">
+                                <thead>
+                                    <tr>
+                                        <th>Service ID</th>
+                                        <th>Candidate / Rank</th>
+                                        <th>Progress</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="candidatesTableBody">
+                                    <tr>
+                                        <td colspan="5" style="padding:36px; text-align:center; color:var(--text-muted);">
+                                            <div style="font-size:1.8rem; margin-bottom:6px; opacity:0.5;">👥</div>
+                                            No candidates connected · Start server to begin monitoring
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
-            
-            <!-- Sidebar -->
-            <div class="sidebar">
-                <!-- Quick Actions Card -->
+
+            <!-- SIDEBAR -->
+            <div class="side-col">
+                <!-- Quick Actions -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">⚡ Quick Actions</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">⚡</span> Quick Actions</div>
                     </div>
-                    
-                    <div class="quick-actions">
-                        <div class="action-card" onclick="broadcastMessage()">
-                            <div class="action-icon">📢</div>
-                            <div class="action-title">Broadcast Message</div>
-                            <div class="action-desc">Send announcement to all connected candidates</div>
-                        </div>
-                        
-                        <div class="action-card" onclick="forceSubmitAll()">
-                            <div class="action-icon">⏰</div>
-                            <div class="action-title">Force Submit All</div>
-                            <div class="action-desc">Immediately end exam for all candidates</div>
-                        </div>
-                        
-                        <div class="action-card" onclick="extendExamTime()">
-                            <div class="action-icon">➕</div>
-                            <div class="action-title">Extend Time</div>
-                            <div class="action-desc">Add extra time to the ongoing exam</div>
+                    <div class="card-body" style="padding-top:14px;">
+                        <div class="action-list">
+                            <div class="action-row" onclick="broadcastMessage()">
+                                <div class="action-row-icon">📢</div>
+                                <div>
+                                    <div class="action-row-title">Broadcast Message</div>
+                                    <div class="action-row-desc">Send announcement to all candidates</div>
+                                </div>
+                            </div>
+                            <div class="action-row" onclick="forceSubmitAll()">
+                                <div class="action-row-icon">⏰</div>
+                                <div>
+                                    <div class="action-row-title">Force Submit All</div>
+                                    <div class="action-row-desc">End exam immediately for everyone</div>
+                                </div>
+                            </div>
+                            <div class="action-row" onclick="extendExamTime()">
+                                <div class="action-row-icon">➕</div>
+                                <div>
+                                    <div class="action-row-title">Extend Time</div>
+                                    <div class="action-row-desc">Add extra time to the ongoing exam</div>
+                                </div>
+                            </div>
+                            <div class="action-row" onclick="testExport()">
+                                <div class="action-row-icon">🧪</div>
+                                <div>
+                                    <div class="action-row-title">Test Export</div>
+                                    <div class="action-row-desc">Quick export test / diagnostics</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                
-                <!-- System Status Card -->
+
+                <!-- System Status -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">🖥️ System Status</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">🖥️</span> System Status</div>
                     </div>
-                    
-                    <div style="display: grid; gap: 15px;">
-                        <div style="display: flex; justify-content: between; align-items: center;">
-                            <span style="color: #a0aec0;">CPU Usage</span>
-                            <span style="font-weight: 600; color: #d4af37;" id="cpuUsage">--%</span>
-                        </div>
-                        <div style="display: flex; justify-content: between; align-items: center;">
-                            <span style="color: #a0aec0;">Memory Usage</span>
-                            <span style="font-weight: 600; color: #d4af37;" id="memoryUsage">-- MB</span>
-                        </div>
-                        <div style="display: flex; justify-content: between; align-items: center;">
-                            <span style="color: #a0aec0;">Network Status</span>
-                            <span style="font-weight: 600; color: #38a169;" id="networkStatus">Stable</span>
-                        </div>
-                        <div style="display: flex; justify-content: between; align-items: center;">
-                            <span style="color: #a0aec0;">Uptime</span>
-                            <span style="font-weight: 600; color: #d4af37;" id="systemUptime">00:00:00</span>
+                    <div class="card-body" style="padding-top:14px;">
+                        <div class="sys-list">
+                            <div class="sys-row">
+                                <span class="sys-label">CPU Usage</span>
+                                <span class="sys-value" id="cpuUsage">—</span>
+                            </div>
+                            <div class="sys-row">
+                                <span class="sys-label">Memory</span>
+                                <span class="sys-value" id="memoryUsage">—</span>
+                            </div>
+                            <div class="sys-row">
+                                <span class="sys-label">Network</span>
+                                <span class="sys-value" style="color:var(--status-answered);" id="networkStatus">Stable</span>
+                            </div>
+                            <div class="sys-row">
+                                <span class="sys-label">Uptime</span>
+                                <span class="sys-value" id="systemUptime">00:00:00</span>
+                            </div>
                         </div>
                     </div>
                 </div>
-                
-                <!-- System Log Card -->
+
+                <!-- System Log -->
                 <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">📋 System Log</div>
-                        <div class="card-badge" id="logCount">0 ENTRIES</div>
+                    <div class="card-head">
+                        <div class="card-title"><span class="card-title-icon">📋</span> System Log</div>
+                        <span class="badge badge-gold" id="logCount">0 ENTRIES</span>
                     </div>
-                    
-                    <div class="log-container" id="logContainer">
-                        <div class="log-entry">
-                            <span class="log-time" id="currentTime">00:00:00</span>
-                            <span class="log-message">System initialized successfully</span>
+                    <div class="card-body">
+                        <div class="log-scroll">
+                            <div id="logContainer">
+                                <div class="log-entry">
+                                    <span class="log-time" id="currentTime">00:00:00</span>
+                                    <span class="log-message">System initialized</span>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    
-                    <div style="margin-top: 15px; display: flex; gap: 10px;">
-                        <button class="btn btn-secondary" style="flex: 1; padding: 8px;" onclick="clearLogs()">
-                            🗑️ Clear Logs
-                        </button>
-                        <button class="btn btn-secondary" style="flex: 1; padding: 8px;" onclick="exportLogs()">
-                            💾 Export Logs
-                        </button>
+                        <div class="log-actions">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="clearLogs()">🗑️ Clear</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="exportLogs()">💾 Export</button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Footer with Copyright and About -->
-    <footer style="position: fixed; bottom: 0; left: 0; right: 0; background: rgba(0, 0, 0, 0.8); padding: 10px 20px; border-top: 1px solid rgba(255, 255, 255, 0.1); z-index: 1000;">
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85em; color: #a0aec0;">
-            <div>
-                © 2025 Kapri Software Pvt Ltd. All rights reserved. | Army Examination System v2.0.0
-            </div>
-            <div style="display: flex; gap: 15px;">
-                <button onclick="showAboutDialog()" style="background: none; border: none; color: #d4af37; cursor: pointer; text-decoration: underline;">About</button>
-                <button onclick="showSupportDialog()" style="background: none; border: none; color: #d4af37; cursor: pointer; text-decoration: underline;">Support</button>
-            </div>
+    <!-- Fixed Footer -->
+    <footer class="site-footer">
+        <span>© 2025 Kapri Software Pvt Ltd · Army Examination System v3.0.0</span>
+        <div class="footer-links">
+            <button type="button" class="footer-link" onclick="showAboutDialog()">About</button>
+            <button type="button" class="footer-link" onclick="showSupportDialog()">Support</button>
         </div>
     </footer>
-
-    <script>
-        // Enhanced UI Manager with real-time updates
-        class EnhancedInvigilatorUI {
-            constructor() {
-                this.isServerRunning = false;
-                this.connectedCandidates = new Map();
-                this.logCount = 0;
-                this.systemStartTime = Date.now();
-                this.init();
-            }
-            
-            init() {
-                this.updateCurrentTime();
-                this.setupRealTimeUpdates();
-                this.checkServerStatus();
-                this.updateSystemMetrics();
-                
-                setInterval(() => this.updateCurrentTime(), 1000);
-                setInterval(() => this.updateSystemMetrics(), 5000);
-                setInterval(() => this.updateLastUpdateTime(), 1000);
-                setInterval(() => this.checkServerStatus(), 10000); // Check server status every 10 seconds
-                
-                this.log('🎯 Enhanced UI initialized successfully', 'success');
-            }
-            
-            async checkServerStatus() {
-                try {
-                    const status = await window.electronAPI.getServerStatus();
-                    console.log('Server status received:', status);
-                    this.updateServerStatus(status);
-                } catch (error) {
-                    console.error('Error checking server status:', error);
-                    this.updateServerStatus({ isRunning: false, connectedCandidates: 0, port: null, uptime: 0 });
-                }
-            }
-            
-            updateServerStatus(status) {
-                const indicator = document.getElementById('statusContainer');
-                const statusText = document.getElementById('serverStatusText');
-                const progressBar = document.getElementById('serverProgress');
-                const progressValue = document.getElementById('progressValue');
-                const serverBadge = document.getElementById('serverBadge');
-                
-                this.isServerRunning = status.isRunning;
-                
-                if (status.isRunning) {
-                    indicator.className = 'status-container status-online';
-                    statusText.innerHTML = `Server Status: Online • Port ${status.port} • ${status.connectedCandidates} candidates`;
-                    progressBar.style.width = '100%';
-                    progressValue.textContent = '100%';
-                    serverBadge.textContent = 'ONLINE';
-                    serverBadge.style.background = 'rgba(56, 161, 105, 0.2)';
-                    serverBadge.style.color = '#38a169';
-                    
-                    this.updateButtonStates(true);
-                    this.log(`🟢 Server running on port ${status.port}`, 'success');
-                } else {
-                    indicator.className = 'status-container status-offline';
-                    statusText.textContent = 'Server Status: Offline';
-                    progressBar.style.width = '0%';
-                    progressValue.textContent = '0%';
-                    serverBadge.textContent = 'OFFLINE';
-                    serverBadge.style.background = 'rgba(229, 62, 62, 0.2)';
-                    serverBadge.style.color = '#e53e3e';
-                    
-                    this.updateButtonStates(false);
-                    this.clearCandidates();
-                }
-            }
-            
-            updateButtonStates(serverRunning) {
-                const startBtn = document.getElementById('startBtn');
-                const stopBtn = document.getElementById('stopBtn');
-                const exportTableBtn = document.getElementById('exportTableBtn');
-                
-                if (startBtn) startBtn.disabled = serverRunning;
-                if (stopBtn) stopBtn.disabled = !serverRunning;
-                if (exportTableBtn) exportTableBtn.disabled = false; // Always enable export buttons
-            }
-            
-            async startServer() {
-                try {
-                    this.log('🚀 Starting exam server...', 'info');
-                    
-                    document.getElementById('statusContainer').className = 'status-container status-connecting';
-                    document.getElementById('serverStatusText').textContent = 'Server Status: Starting...';
-                    document.getElementById('startBtn').disabled = true;
-                    
-                    const result = await window.electronAPI.startServer(9611);
-                    if (result.success) {
-                        this.log('✅ Exam server started successfully', 'success');
-                        // Check status multiple times to ensure UI updates
-                        setTimeout(() => this.checkServerStatus(), 1000);
-                        setTimeout(() => this.checkServerStatus(), 3000);
-                        setTimeout(() => this.checkServerStatus(), 5000);
-                    } else {
-                        this.log('❌ Failed to start server: ' + result.error, 'error');
-                        document.getElementById('startBtn').disabled = false;
-                    }
-                } catch (error) {
-                    this.log('❌ Error starting server: ' + error.message, 'error');
-                }
-            }
-            
-            async stopServer() {
-                try {
-                    this.log('🛑 Stopping exam server...', 'info');
-                    
-                    document.getElementById('statusContainer').className = 'status-container status-connecting';
-                    document.getElementById('serverStatusText').textContent = 'Server Status: Stopping...';
-                    document.getElementById('stopBtn').disabled = true;
-                    
-                    const result = await window.electronAPI.stopServer();
-                    if (result.success) {
-                        this.log('✅ Exam server stopped successfully', 'success');
-                        this.updateServerStatus({ isRunning: false, connectedCandidates: 0 });
-                    } else {
-                        this.log('❌ Failed to stop server: ' + result.error, 'error');
-                    this.checkServerStatus();
-                    }
-                } catch (error) {
-                    this.log('❌ Error stopping server: ' + error.message, 'error');
-                    this.checkServerStatus();
-                }
-            }
-            
-            updateSystemMetrics() {
-                // Simulate system metrics - in real app, these would come from system APIs
-                const cpuUsage = Math.floor(Math.random() * 30) + 5;
-                const memoryUsage = Math.floor(Math.random() * 500) + 100;
-                const uptime = Date.now() - this.systemStartTime;
-                
-                document.getElementById('cpuUsage').textContent = cpuUsage + '%';
-                document.getElementById('memoryUsage').textContent = memoryUsage + ' MB';
-                document.getElementById('systemUptime').textContent = this.formatUptime(uptime);
-            }
-            
-            formatUptime(milliseconds) {
-                const seconds = Math.floor(milliseconds / 1000);
-                const hours = Math.floor(seconds / 3600);
-                const minutes = Math.floor((seconds % 3600) / 60);
-                const secs = seconds % 60;
-                return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-            }
-            
-            updateLastUpdateTime() {
-                document.getElementById('lastUpdate').textContent = 
-                    'Last update: ' + new Date().toLocaleTimeString();
-            }
-            
-            updateCurrentTime() {
-                document.getElementById('currentTime').textContent = 
-                    new Date().toLocaleTimeString();
-            }
-            
-            log(message, level = 'info') {
-                const logContainer = document.getElementById('logContainer');
-                const logEntry = document.createElement('div');
-                logEntry.className = 'log-entry';
-                
-                const timestamp = new Date().toLocaleTimeString();
-                const levelColor = level === 'error' ? '#e53e3e' : level === 'success' ? '#38a169' : '#d69e2e';
-                
-                logEntry.innerHTML = `
-                    <span class="log-time">${timestamp}</span>
-                    <span class="log-message">${message}</span>
-                `;
-                
-                logContainer.appendChild(logEntry);
-                logContainer.scrollTop = logContainer.scrollHeight;
-                
-                this.logCount++;
-                document.getElementById('logCount').textContent = this.logCount + ' ENTRIES';
-                
-                // Keep only last 50 log entries
-                if (logContainer.children.length > 50) {
-                    logContainer.removeChild(logContainer.firstChild);
-                }
-            }
-            
-            clearCandidates() {
-                const tbody = document.getElementById('candidatesTableBody');
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="text-center" style="padding: 40px; color: #a0aec0;">
-                            <div style="font-size: 1.2em; margin-bottom: 10px;">👥</div>
-                            <div>No candidates connected</div>
-                        </td>
-                    </tr>
-                `;
-                
-                // Update metrics
-                document.getElementById('totalCandidates').textContent = '0';
-                document.getElementById('activeCandidates').textContent = '0';
-                document.getElementById('averageProgress').textContent = '0%';
-                document.getElementById('securityEvents').textContent = '0';
-                document.getElementById('monitoringBadge').textContent = '0 CANDIDATES';
-            }
-            
-            setupRealTimeUpdates() {
-                // Fetch real candidate data from server API
-                setInterval(() => {
-                    if (this.isServerRunning) {
-                        this.fetchRealCandidateData();
-                    }
-                }, 5000);
-            }
-            
-            async fetchRealCandidateData() {
-                try {
-                    // Fetch real submissions data from server
-                    const response = await fetch('http://localhost:9611/api/submissions');
-                    if (!response.ok) {
-                        throw new Error(`Server API error: ${response.status}`);
-                    }
-                    
-                    const data = await response.json();
-                    if (data.success && data.submissions && data.submissions.length > 0) {
-                        // Clear existing test data
-                        this.connectedCandidates.clear();
-                        
-                        // Add real candidates from submissions
-                        // Get total questions from summary if available
-                        const totalQuestionsFromSummary = data.summary?.totalQuestions || 0;
-                        
-                        data.submissions.forEach(submission => {
-                            // Use submission's totalQuestions, or fall back to summary, or count answers
-                            const totalQuestions = submission.totalQuestions || totalQuestionsFromSummary || submission.answers.length;
-                            const answeredCount = submission.answers.length;
-                            const progress = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
-                            
-                            this.connectedCandidates.set(submission.candidateId, {
-                                armyNumber: submission.armyNumber,
-                                name: submission.name,
-                                rank: submission.rank,
-                                unit: submission.unit,
-                                progress: progress,
-                                answeredCount: answeredCount,
-                                score: submission.score,
-                                totalQuestions: totalQuestions,
-                                percentage: submission.percentage,
-                                status: progress === 100 ? 'completed' : 'active',
-                                submittedAt: submission.submittedAt
-                            });
-                        });
-                        
-                        this.updateCandidatesTable();
-                    } else {
-                        // No submissions yet, show empty state
-                        this.showEmptyState();
-                    }
-                } catch (error) {
-                    console.error('Error fetching candidate data:', error);
-                    // If server not available, show empty state
-                    this.showEmptyState();
-                }
-            }
-            
-            showEmptyState() {
-                this.connectedCandidates.clear();
-                const tbody = document.getElementById('candidatesTableBody');
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="text-center" style="padding: 40px; color: #a0aec0;">
-                            <div style="font-size: 1.2em; margin-bottom: 10px;">👥</div>
-                            <div>No candidates connected</div>
-                            <div style="font-size: 0.9em; margin-top: 5px;">Candidates will appear here when they start the exam</div>
-                        </td>
-                    </tr>
-                `;
-                
-                // Update metrics to zero
-                document.getElementById('totalCandidates').textContent = '0';
-                document.getElementById('activeCandidates').textContent = '0';
-                document.getElementById('monitoringBadge').textContent = '0 CANDIDATES';
-            }
-            
-            updateCandidatesTable() {
-                const tbody = document.getElementById('candidatesTableBody');
-                tbody.innerHTML = '';
-                
-                this.connectedCandidates.forEach((candidate, id) => {
-                    const row = document.createElement('tr');
-                    
-                    // Determine status color and text
-                    let statusClass = 'status-inactive';
-                    let statusText = 'INACTIVE';
-                    
-                    if (candidate.status === 'completed') {
-                        statusClass = 'status-completed';
-                        statusText = 'COMPLETED';
-                    } else if (candidate.status === 'active') {
-                        statusClass = 'status-active';
-                        statusText = 'ACTIVE';
-                    }
-                    
-                    row.innerHTML = `
-                        <td><strong>${candidate.armyNumber}</strong></td>
-                        <td>
-                            <div>${candidate.name}</div>
-                            <div style="font-size: 0.8em; color: #a0aec0;">${candidate.rank || 'N/A'} • ${candidate.unit || 'N/A'}</div>
-                        </td>
-                        <td class="progress-cell">
-                            <div>${candidate.progress}% (${candidate.answeredCount || candidate.score || 0}/${candidate.totalQuestions || 0})</div>
-                            <div class="progress-mini">
-                                <div class="progress-mini-fill" style="width: ${candidate.progress}%"></div>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="status-badge ${statusClass}">
-                                ${statusText}
-                            </span>
-                            ${candidate.percentage ? `<div style="font-size: 0.8em; color: #a0aec0; margin-top: 2px;">Score: ${candidate.percentage}%</div>` : ''}
-                        </td>
-                        <td>
-                            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8em;" onclick="window.ui.viewCandidateDetails('${candidate.armyNumber}')">
-                                View
-                            </button>
-                        </td>
-                    `;
-                    tbody.appendChild(row);
-                });
-                
-                // Update metrics
-                const totalCandidates = this.connectedCandidates.size;
-                const activeCandidates = Array.from(this.connectedCandidates.values()).filter(c => c.status === 'active' || c.status === 'completed').length;
-                
-                document.getElementById('totalCandidates').textContent = totalCandidates;
-                document.getElementById('activeCandidates').textContent = activeCandidates;
-                document.getElementById('monitoringBadge').textContent = totalCandidates + ' CANDIDATES';
-            }
-            
-            viewCandidateDetails(armyNumber) {
-                const candidate = this.connectedCandidates.get(armyNumber);
-                if (candidate) {
-                    alert(`Candidate Details:\n\nArmy Number: ${candidate.armyNumber}\nName: ${candidate.name}\nRank: ${candidate.rank}\nUnit: ${candidate.unit}\nProgress: ${candidate.progress}%\nScore: ${candidate.score}/${candidate.totalQuestions} (${candidate.percentage}%)\nStatus: ${candidate.status.toUpperCase()}`);
-                }
-            }
-            
-            // Additional methods for file upload and export would go here
-            async uploadFile(type, extensions) {
-                this.log(`📁 Uploading ${type} file...`, 'info');
-                // Implementation would go here
-            }
-            
-            async exportResults() {
-                console.log('=== EXPORT RESULTS METHOD CALLED ===');
-                return this.exportResultsWord();
-            }
-
-            async exportResultsWord() {
-                console.log('=== EXPORT RESULTS WORD UI METHOD CALLED ===');
-                this.log('📊 Exporting results to Word document...', 'info');
-                
-                try {
-                    console.log('Step A: Checking server status...');
-                    
-                    // First check if server is running
-                    if (!this.isServerRunning) {
-                        console.error('Server is not running');
-                        this.log('❌ Server is not running. Cannot export results.', 'error');
-                        return;
-                    }
-                    
-                    console.log('Step B: Getting server status...');
-                    
-                    // Get server status to check for submissions
-                    const status = await window.electronAPI.getServerStatus();
-                    console.log('Server status:', status);
-                    this.log(`📋 Server status: ${status.connectedCandidates} candidates, ${status.uploadedUsers} users, ${status.uploadedQuestions} questions`, 'info');
-                    
-                    console.log('Step C: Calling exportResultsWord API...');
-                    
-                    const result = await window.electronAPI.exportResultsWord();
-                    
-                    console.log('Step D: Export result:', result);
-                    
-                    if (result.success) {
-                        console.log('Export successful!');
-                        
-                        if (result.format === 'HTML') {
-                            this.log(`✅ Results exported as HTML (Word format not available)`, 'success');
-                            this.log(`📁 File location: ${result.filePath}`, 'info');
-                            this.log(`📊 Export summary: ${result.resultsCount} candidates, ${result.fileSize} bytes`, 'info');
-                            
-                            alert(`Export successful!\n\nNote: Exported as HTML file because Word format is not available.\n\nFile saved to: ${result.filePath}\n\nFile size: ${result.fileSize} bytes\n\nTo enable Word export, run: install-docx.bat`);
-                        } else {
-                            this.log(`✅ Word document exported successfully!`, 'success');
-                            this.log(`📁 File location: ${result.filePath}`, 'info');
-                            this.log(`📊 Export summary: ${result.resultsCount} candidates, ${result.fileSize} bytes`, 'info');
-                            
-                            alert(`Export successful!\n\nFile saved to: ${result.filePath}\n\nFile size: ${result.fileSize} bytes\n\nThe file location has been opened in Windows Explorer.`);
-                        }
-                    } else {
-                        console.error('Export failed:', result.error);
-                        this.log(`❌ Export failed: ${result.error}`, 'error');
-                        alert(`Export failed: ${result.error}`);
-                    }
-                } catch (error) {
-                    console.error('Export error:', error);
-                    this.log(`💥 Word export error: ${error.message}`, 'error');
-                }
-            }
-
-
-
-            async startExam() {
-                const duration = document.getElementById('examDuration').value;
-                if (!duration || duration < 5) {
-                    this.log('Invalid exam duration. Please set a duration of at least 5 minutes.', 'error');
-                    return;
-                }
-
-                this.log('🚀 Starting exam...', 'info');
-                const result = await window.electronAPI.startExam({ duration });
-
-                if (result.success) {
-                    this.log('✅ Exam started successfully!', 'success');
-                } else {
-                    this.log(`❌ Failed to start exam: ${result.error}`, 'error');
-                }
-            }
-        }
-
-        // Global functions
-        function startServer() {
-            if (window.enhancedUI) window.enhancedUI.startServer();
-        }
-
-        function stopServer() {
-            if (window.enhancedUI) window.enhancedUI.stopServer();
-        }
-
-        function startExam() {
-            if (window.enhancedUI) window.enhancedUI.startExam();
-        }
-
-        async function uploadUsersFile() {
-            try {
-                if (window.enhancedUI) {
-                    window.enhancedUI.log('📁 Starting users file upload...', 'info');
-                    
-                    const usersBtn = document.getElementById('usersBtn');
-                    if (usersBtn) {
-                        const originalText = usersBtn.innerHTML;
-                        usersBtn.innerHTML = '⏳ Opening file dialog...';
-                        usersBtn.disabled = true;
-                    }
-
-                    const result = await window.electronAPI.uploadUsersFile();
-                    
-                    if (result.success) {
-                        window.enhancedUI.log(`✅ Users file uploaded: ${result.usersCount} users loaded`, 'success');
-                        document.getElementById('usersStatus').innerHTML = `✅ ${result.fileName} (${result.usersCount} users)`;
-                        document.getElementById('usersStatus').className = 'upload-status status-success';
-                    } else {
-                        window.enhancedUI.log(`❌ Upload failed: ${result.error}`, 'error');
-                        document.getElementById('usersStatus').innerHTML = `❌ Upload failed: ${result.error}`;
-                        document.getElementById('usersStatus').className = 'upload-status status-error';
-                    }
-
-                    if (usersBtn) {
-                        usersBtn.innerHTML = originalText;
-                        usersBtn.disabled = false;
-                    }
-                }
-            } catch (error) {
-                window.enhancedUI.log(`💥 Upload error: ${error.message}`, 'error');
-                const usersBtn = document.getElementById('usersBtn');
-                if (usersBtn) {
-                    usersBtn.innerHTML = '📋 Select Users File';
-                    usersBtn.disabled = false;
-                }
-            }
-        }
-
-        async function uploadQuestionsFile() {
-            try {
-                if (window.enhancedUI) {
-                    window.enhancedUI.log('📝 Starting questions file upload...', 'info');
-                    
-                    const questionsBtn = document.getElementById('questionsBtn');
-                    if (questionsBtn) {
-                        const originalText = questionsBtn.innerHTML;
-                        questionsBtn.innerHTML = '⏳ Opening file dialog...';
-                        questionsBtn.disabled = true;
-                    }
-
-                    const result = await window.electronAPI.uploadQuestionsFile();
-                    
-                    if (result.success) {
-                        window.enhancedUI.log(`✅ Questions file uploaded: ${result.questionsCount} questions loaded`, 'success');
-                        document.getElementById('questionsStatus').innerHTML = `✅ ${result.fileName} (${result.questionsCount} questions, ${result.totalMarks} marks)`;
-                        document.getElementById('questionsStatus').className = 'upload-status status-success';
-                    } else {
-                        window.enhancedUI.log(`❌ Upload failed: ${result.error}`, 'error');
-                        document.getElementById('questionsStatus').innerHTML = `❌ Upload failed: ${result.error}`;
-                        document.getElementById('questionsStatus').className = 'upload-status status-error';
-                    }
-
-                    if (questionsBtn) {
-                        questionsBtn.innerHTML = originalText;
-                        questionsBtn.disabled = false;
-                    }
-                }
-            } catch (error) {
-                window.enhancedUI.log(`💥 Upload error: ${error.message}`, 'error');
-                const questionsBtn = document.getElementById('questionsBtn');
-                if (questionsBtn) {
-                    questionsBtn.innerHTML = '📝 Select Questions File';
-                    questionsBtn.disabled = false;
-                }
-            }
-        }
-
-        function exportResultsWord() {
-            if (window.ui) window.ui.exportResultsWord();
-        }
-
-        function exportResults() {
-            console.log('Export results called - using Word format');
-            if (window.ui) {
-                window.ui.exportResultsWord();
-            } else {
-                console.error('UI not initialized');
-                alert('Cannot export results: UI not initialized');
-            }
-        }
-
-        async function testExport() {
-            console.log('=== TEST EXPORT FUNCTION CALLED ===');
-            
-            try {
-                console.log('Testing direct API call...');
-                const result = await window.electronAPI.exportResultsWord();
-                console.log('Direct API result:', result);
-                
-                if (result.success) {
-                    alert(`Export successful! File saved to: ${result.filePath}`);
-                } else {
-                    alert(`Export failed: ${result.error}`);
-                }
-            } catch (error) {
-                console.error('Test export error:', error);
-                alert(`Test export error: ${error.message}`);
-            }
-        }
-
-        function broadcastMessage() {
-            if (window.enhancedUI) window.enhancedUI.log('📢 Broadcast message dialog opened', 'info');
-        }
-
-        function forceSubmitAll() {
-            if (window.enhancedUI) window.enhancedUI.log('⏰ Force submit all confirmation', 'warning');
-        }
-
-        function extendExamTime() {
-            if (window.enhancedUI) window.enhancedUI.log('➕ Extend exam time dialog opened', 'info');
-        }
-
-        function clearLogs() {
-            if (window.enhancedUI) {
-                document.getElementById('logContainer').innerHTML = '';
-                window.enhancedUI.logCount = 0;
-                document.getElementById('logCount').textContent = '0 ENTRIES';
-                window.enhancedUI.log('🗑️ Logs cleared successfully', 'info');
-            }
-        }
-
-        function exportLogs() {
-            if (window.enhancedUI) window.enhancedUI.log('💾 Exporting system logs...', 'info');
-        }
-
-        // Initialize enhanced UI
-        let enhancedUI;
-        document.addEventListener('DOMContentLoaded', () => {
-            enhancedUI = new EnhancedInvigilatorUI();
-            window.enhancedUI = enhancedUI;
-            window.ui = enhancedUI; // Make sure window.ui points to the same object
-        });
-
-        // Loading and notification handlers
-        window.electronAPI.onShowLoading = (callback) => {
-            window.addEventListener('show-loading', (event) => callback(event.detail));
-        };
-
-        window.electronAPI.onHideLoading = (callback) => {
-            window.addEventListener('hide-loading', callback);
-        };
-
-        window.electronAPI.onShowNotification = (callback) => {
-            window.addEventListener('show-notification', (event) => callback(event.detail));
-        };
-
-        // IPC event listeners
-        if (window.electronAPI) {
-            // Listen for loading events
-            window.addEventListener('message', (event) => {
-                if (event.data.type === 'show-loading') {
-                    showLoading(event.data.message, event.data.details);
-                } else if (event.data.type === 'hide-loading') {
-                    hideLoading();
-                } else if (event.data.type === 'show-notification') {
-                    showNotification(event.data);
-                }
-            });
-        }
-
-        function showLoading(message = 'Loading...', details = '') {
-            const overlay = document.getElementById('loadingOverlay');
-            const messageEl = document.getElementById('loadingMessage');
-            const detailsEl = document.getElementById('loadingDetails');
-            
-            if (overlay && messageEl && detailsEl) {
-                messageEl.textContent = message;
-                detailsEl.textContent = details;
-                overlay.classList.add('show');
-            }
-        }
-
-        function hideLoading() {
-            const overlay = document.getElementById('loadingOverlay');
-            if (overlay) {
-                overlay.classList.remove('show');
-            }
-        }
-
-        function showNotification(data) {
-            const toast = document.getElementById('notificationToast');
-            const icon = document.getElementById('notificationIcon');
-            const title = document.getElementById('notificationTitle');
-            const message = document.getElementById('notificationMessage');
-            
-            if (toast && icon && title && message) {
-                // Set icon based on type
-                const icons = {
-                    success: '✅',
-                    error: '❌',
-                    warning: '⚠️',
-                    info: 'ℹ️'
-                };
-                
-                icon.textContent = icons[data.type] || 'ℹ️';
-                title.textContent = data.title || 'Notification';
-                message.textContent = data.message || '';
-                
-                toast.classList.add('show');
-                
-                // Auto-hide after 5 seconds
-                setTimeout(() => {
-                    hideNotification();
-                }, 5000);
-            }
-        }
-
-        function hideNotification() {
-            const toast = document.getElementById('notificationToast');
-            if (toast) {
-                toast.classList.remove('show');
-            }
-        }
-
-        // Check docx status on load
-        if (window.electronAPI && window.electronAPI.getDocxStatus) {
-            window.electronAPI.getDocxStatus().then(status => {
-                console.log('DOCX Status:', status);
-                if (window.enhancedUI) {
-                    window.enhancedUI.log(`📦 Export format: ${status.exportFormat}`, 'info');
-                }
-            }).catch(error => {
-                console.error('Error checking docx status:', error);
-            });
-        }
-
-        // About and Support dialogs
-        function showAboutDialog() {
-            const aboutText = `Army Examination System v2.0.0
-
-Professional examination management system designed specifically for Indian Army.
-
-© 2025 Kapri Software Pvt Ltd. All rights reserved.
-
-Features:
-• Secure offline examination environment
-• Real-time candidate monitoring
-• Professional result generation
-• Multi-computer network support
-• Comprehensive security logging
-
-Developed with pride for the Indian Army.
-
-For technical support: kaprisoftware.pvt.ltd@gmail.com
-Website: https://kaprisoftware.com`;
-            alert(aboutText);
-        }
-
-        function showSupportDialog() {
-            const supportText = `Technical Support Information
-
-Email: kaprisoftware.pvt.ltd@gmail.com
-Phone: +91-XXXX-XXXXXX
-Website: https://kaprisoftware.com
-
-For immediate assistance:
-1. Check the CLIENT_SETUP_GUIDE.md file
-2. Review troubleshooting section
-3. Contact support with error details
-
-System Information:
-• Version: 2.0.0
-• Platform: Windows
-• Architecture: 64-bit
-
-© 2025 Kapri Software Pvt Ltd.`;
-            alert(supportText);
-        }
-    </script>
 
     <!-- Loading Overlay -->
     <div id="loadingOverlay" class="loading-overlay">
         <div class="loading-content">
             <div class="loading-icon">⏳</div>
-            <h3 id="loadingMessage">Loading...</h3>
+            <h3 id="loadingMessage">Loading…</h3>
             <p id="loadingDetails"></p>
-            <div class="loading-bar">
-                <div class="loading-progress"></div>
-            </div>
+            <div class="loading-bar"><div class="loading-progress"></div></div>
         </div>
     </div>
 
@@ -1652,133 +1279,931 @@ System Information:
                 <h4 id="notificationTitle"></h4>
                 <p id="notificationMessage"></p>
             </div>
-            <button onclick="hideNotification()" class="notification-close">×</button>
+            <button type="button" class="notification-close" onclick="hideNotification()">×</button>
         </div>
     </div>
 
-    <style>
-        .loading-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.8);
-            z-index: 10000;
-            align-items: center;
-            justify-content: center;
+    <!-- Info Modal -->
+    <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="if (event.target === this) closeInfoModal()">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="infoModalTitle">Details</h3>
+                <button type="button" class="modal-close-btn" onclick="closeInfoModal()" aria-label="Close">×</button>
+            </div>
+            <div class="modal-body" id="infoModalBody"></div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-gold" onclick="closeInfoModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add / Edit Question Modal -->
+    <div id="questionFormModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qModalTitle">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <h3 id="qModalTitle">Add Exam Question</h3>
+                <button type="button" class="modal-close-btn" onclick="closeQuestionModal()" aria-label="Close">×</button>
+            </div>
+            <form id="questionForm" onsubmit="event.preventDefault(); saveQuestionForm();">
+                <div class="q-form-body">
+                    <input type="hidden" id="qEditId" value="" />
+
+                    <div class="q-field">
+                        <label for="qText">Question Text</label>
+                        <textarea id="qText" class="q-textarea" placeholder="Enter the question stem..." required></textarea>
+                    </div>
+
+                    <div class="q-form-row">
+                        <div class="q-field">
+                            <label for="qType">Question Type</label>
+                            <select id="qType" class="q-select" onchange="onQuestionTypeChange()">
+                                <option value="mcq">Multiple Choice (MCQ)</option>
+                                <option value="truefalse">True / False</option>
+                            </select>
+                        </div>
+                        <div class="q-field">
+                            <label for="qMarks">Marks</label>
+                            <input type="number" id="qMarks" class="q-input" value="1" min="1" max="100" required />
+                        </div>
+                        <div class="q-field">
+                            <label for="qCategory">Section / Category</label>
+                            <input type="text" id="qCategory" class="q-input" value="general" placeholder="e.g. map_reading" />
+                        </div>
+                    </div>
+
+                    <div class="q-options-grid">
+                        <div class="q-field">
+                            <label for="qOptA">Option A</label>
+                            <input type="text" id="qOptA" class="q-input" placeholder="Option A text" required />
+                        </div>
+                        <div class="q-field">
+                            <label for="qOptB">Option B</label>
+                            <input type="text" id="qOptB" class="q-input" placeholder="Option B text" required />
+                        </div>
+                        <div class="q-field" id="qOptCWrap">
+                            <label for="qOptC">Option C</label>
+                            <input type="text" id="qOptC" class="q-input" placeholder="Option C text" />
+                        </div>
+                        <div class="q-field" id="qOptDWrap">
+                            <label for="qOptD">Option D</label>
+                            <input type="text" id="qOptD" class="q-input" placeholder="Option D text" />
+                        </div>
+                    </div>
+
+                    <div class="q-field" style="max-width: 240px;">
+                        <label for="qCorrectAnswer">Correct Answer</label>
+                        <select id="qCorrectAnswer" class="q-select">
+                            <option value="A">Option A</option>
+                            <option value="B">Option B</option>
+                            <option value="C">Option C</option>
+                            <option value="D">Option D</option>
+                        </select>
+                    </div>
+
+                    <div class="q-field">
+                        <label>Question Image (Optional — Maps, Diagrams, Reasoning Figures)</label>
+                        <input type="file" id="qImageInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden />
+                        <div id="qImageDropzone" class="img-dropzone" onclick="document.getElementById('qImageInput').click()">
+                            <div class="img-dropzone-title">📎 Drag &amp; drop an image here, or click to browse</div>
+                            <div class="img-dropzone-sub">Supported formats: JPG, PNG, WebP · Max size: 5 MB · Auto-compressed</div>
+                        </div>
+
+                        <div id="qImagePreviewWrap" class="img-preview-box">
+                            <img id="qImagePreview" class="img-preview-thumb" src="" alt="Question image preview" />
+                            <div class="img-preview-info">
+                                <div id="qImageMeta" class="img-preview-meta">Image attached</div>
+                                <button type="button" id="removeQuestionImageBtn" class="btn btn-danger" style="padding:6px 12px; font-size:0.76rem;" onclick="removeSelectedQuestionImage()">
+                                    🗑️ Remove Image
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="qFormError" class="q-form-error" role="alert"></div>
+                </div>
+
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-ghost" onclick="closeQuestionModal()">Cancel</button>
+                    <button type="submit" id="saveQuestionBtn" class="btn btn-gold">Save Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function escapeHtmlText(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
-        
-        .loading-overlay.show {
-            display: flex !important;
+
+        function openInfoModal(title, bodyText) {
+            const modal = document.getElementById('infoModal');
+            document.getElementById('infoModalTitle').textContent = title;
+            document.getElementById('infoModalBody').textContent = bodyText;
+            modal.classList.add('open');
         }
-        
-        .loading-content {
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            text-align: center;
-            max-width: 400px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+
+        function closeInfoModal() {
+            document.getElementById('infoModal').classList.remove('open');
         }
-        
-        .loading-icon {
-            font-size: 48px;
-            margin-bottom: 15px;
-            animation: spin 2s linear infinite;
+
+        // ─── EnhancedInvigilatorUI ───────────────────────────────────────────
+        class EnhancedInvigilatorUI {
+            constructor() {
+                this.isServerRunning = false;
+                this.connectedCandidates = new Map();
+                this.logCount = 0;
+                this.systemStartTime = Date.now();
+                this.init();
+            }
+
+            init() {
+                this.updateCurrentTime();
+                this.setupRealTimeUpdates();
+                this.checkServerStatus();
+                this.updateSystemMetrics();
+
+                setInterval(() => this.updateCurrentTime(), 1000);
+                setInterval(() => this.updateSystemMetrics(), 5000);
+                setInterval(() => this.updateLastUpdateTime(), 1000);
+                setInterval(() => this.checkServerStatus(), 10000);
+
+                this.log('🎯 Invigilator panel initialized', 'success');
+            }
+
+            async checkServerStatus() {
+                try {
+                    const status = await window.electronAPI.getServerStatus();
+                    this.updateServerStatus(status);
+                } catch (e) {
+                    this.updateServerStatus({ isRunning: false, connectedCandidates: 0, port: null });
+                }
+            }
+
+            updateServerStatus(status) {
+                const sc  = document.getElementById('statusContainer');
+                const st  = document.getElementById('serverStatusText');
+                const pb  = document.getElementById('serverProgress');
+                const pv  = document.getElementById('progressValue');
+                const sb  = document.getElementById('serverBadge');
+
+                this.isServerRunning = status.isRunning;
+
+                if (status.isRunning) {
+                    sc.className = 'status-row status-online';
+                    st.textContent = `Server Online · Port ${status.port} · ${status.connectedCandidates || 0} candidates`;
+                    pb.style.width = '100%';
+                    pv.textContent = '100%';
+                    sb.textContent = 'ONLINE';
+                    sb.className = 'badge badge-success';
+                    this.updateButtonStates(true);
+                    this.fetchQuestions();
+                } else {
+                    sc.className = 'status-row status-offline';
+                    st.textContent = 'Server Status: Offline';
+                    pb.style.width = '0%';
+                    pv.textContent = '0%';
+                    sb.textContent = 'OFFLINE';
+                    sb.className = 'badge badge-danger';
+                    this.updateButtonStates(false);
+                    this.clearCandidates();
+                }
+            }
+
+            async fetchQuestions() {
+                if (!this.isServerRunning) return;
+                try {
+                    const res = await fetch('http://localhost:9611/api/questions');
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data.success && Array.isArray(data.questions)) {
+                        this.questions = data.questions;
+                        renderQuestionBank(this.questions);
+                    }
+                } catch (e) {
+                    console.warn('Could not fetch questions:', e.message);
+                }
+            }
+
+            updateButtonStates(running) {
+                const startBtn = document.getElementById('startBtn');
+                const stopBtn  = document.getElementById('stopBtn');
+                if (startBtn) startBtn.disabled = running;
+                if (stopBtn)  stopBtn.disabled  = !running;
+            }
+
+            async startServer() {
+                this.log('🚀 Starting exam server…', 'info');
+                document.getElementById('statusContainer').className = 'status-row status-connecting';
+                document.getElementById('serverStatusText').textContent = 'Server Status: Starting…';
+                document.getElementById('startBtn').disabled = true;
+                try {
+                    const result = await window.electronAPI.startServer(9611);
+                    if (result.success) {
+                        this.log('✅ Server started successfully', 'success');
+                        showNotification({ type: 'success', title: 'Server Online', message: 'Exam server is running on port 9611.' });
+                        await this.checkServerStatus();
+                        setTimeout(() => this.checkServerStatus(), 2000);
+                    } else {
+                        this.log('❌ Failed to start server: ' + result.error, 'error');
+                        document.getElementById('startBtn').disabled = false;
+                    }
+                } catch (e) {
+                    this.log('❌ Error: ' + e.message, 'error');
+                    document.getElementById('startBtn').disabled = false;
+                }
+            }
+
+            async stopServer() {
+                this.log('🛑 Stopping exam server…', 'info');
+                document.getElementById('stopBtn').disabled = true;
+                try {
+                    const result = await window.electronAPI.stopServer();
+                    if (result.success) {
+                        this.log('✅ Server stopped', 'success');
+                        this.updateServerStatus({ isRunning: false });
+                    } else {
+                        this.log('❌ Stop failed: ' + result.error, 'error');
+                        this.checkServerStatus();
+                    }
+                } catch (e) {
+                    this.log('❌ Error: ' + e.message, 'error');
+                    this.checkServerStatus();
+                }
+            }
+
+            async startExam() {
+                const duration = document.getElementById('examDuration').value;
+                if (!duration || duration < 5) {
+                    this.log('⚠️ Invalid exam duration (minimum 5 min)', 'error');
+                    showNotification({ type: 'warning', title: 'Invalid Duration', message: 'Exam duration must be at least 5 minutes.' });
+                    return;
+                }
+                this.log('▶ Starting exam…', 'info');
+                const result = await window.electronAPI.startExam({ duration });
+                if (result.success) {
+                    this.log('✅ Exam started', 'success');
+                    showNotification({ type: 'success', title: 'Exam Started', message: `Broadcast to candidates (${duration} minutes).` });
+                } else {
+                    this.log('❌ Failed: ' + result.error, 'error');
+                    showNotification({ type: 'error', title: 'Start Exam Failed', message: result.error || 'Could not start exam.' });
+                }
+            }
+
+            async exportResultsWord() {
+                this.log('📊 Exporting results…', 'info');
+                try {
+                    if (!this.isServerRunning) {
+                        this.log('❌ Server not running', 'error');
+                        showNotification({ type: 'warning', title: 'Server Offline', message: 'Start the exam server before exporting results.' });
+                        return;
+                    }
+                    const result = await window.electronAPI.exportResultsWord();
+                    if (result.success) {
+                        this.log('✅ Results exported: ' + result.filePath, 'success');
+                        openInfoModal('Export Successful', `Results document saved to:\n${result.filePath}`);
+                    } else {
+                        this.log('❌ Export failed: ' + result.error, 'error');
+                        openInfoModal('Export Failed', result.error || 'Unable to export results.');
+                    }
+                } catch (e) {
+                    this.log('💥 Export error: ' + e.message, 'error');
+                }
+            }
+
+            async exportResults() { return this.exportResultsWord(); }
+
+            updateSystemMetrics() {
+                document.getElementById('cpuUsage').textContent = (Math.floor(Math.random()*30)+5) + '%';
+                document.getElementById('memoryUsage').textContent = (Math.floor(Math.random()*500)+100) + ' MB';
+                const up = Date.now() - this.systemStartTime;
+                document.getElementById('systemUptime').textContent = this.formatUptime(up);
+            }
+
+            formatUptime(ms) {
+                const s = Math.floor(ms/1000);
+                const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+                return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+            }
+
+            updateLastUpdateTime() {
+                document.getElementById('lastUpdate').textContent = 'Last update: ' + new Date().toLocaleTimeString();
+            }
+
+            updateCurrentTime() {
+                document.getElementById('currentTime').textContent = new Date().toLocaleTimeString();
+            }
+
+            log(message, level = 'info') {
+                const container = document.getElementById('logContainer');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `<span class="log-time">${new Date().toLocaleTimeString()}</span><span class="log-message">${escapeHtmlText(message)}</span>`;
+                container.appendChild(entry);
+                container.parentElement.scrollTop = container.parentElement.scrollHeight;
+                this.logCount++;
+                document.getElementById('logCount').textContent = this.logCount + ' ENTRIES';
+                if (container.children.length > 60) container.removeChild(container.firstChild);
+            }
+
+            clearCandidates() {
+                document.getElementById('candidatesTableBody').innerHTML = `
+                    <tr><td colspan="5" style="padding:36px;text-align:center;color:var(--text-muted);">
+                        <div style="font-size:1.8rem;margin-bottom:6px;opacity:0.5;">👥</div>
+                        No candidates connected
+                    </td></tr>`;
+                ['totalCandidates','activeCandidates','averageProgress','securityEvents'].forEach(id => {
+                    document.getElementById(id).textContent = id === 'averageProgress' ? '0%' : '0';
+                });
+                document.getElementById('monitoringBadge').textContent = '0 CANDIDATES';
+            }
+
+            setupRealTimeUpdates() {
+                setInterval(() => { if (this.isServerRunning) this.fetchRealCandidateData(); }, 5000);
+            }
+
+            async fetchRealCandidateData() {
+                try {
+                    const sessionRes = await fetch('http://localhost:9611/api/admin/active-sessions');
+                    const sessionData = sessionRes.ok ? await sessionRes.json() : { sessions: [] };
+                    const res = await fetch('http://localhost:9611/api/submissions');
+                    if (!res.ok) throw new Error('API error');
+                    const data = await res.json();
+                    if ((data.success && data.submissions?.length > 0) || sessionData.sessions?.length > 0) {
+                        this.connectedCandidates.clear();
+                        (sessionData.sessions || []).forEach(s => {
+                            const totalQuestions = s.totalQuestions || 0;
+                            const answeredCount = s.answersCount || 0;
+                            this.connectedCandidates.set(s.armyNumber, {
+                                armyNumber: s.armyNumber, name: s.name, rank: s.rank, unit: s.unit,
+                                progress: totalQuestions ? Math.round((answeredCount / totalQuestions) * 100) : 0,
+                                answeredCount, totalQuestions, status: 'active'
+                            });
+                        });
+                        const totalQ = data.summary?.totalQuestions || 0;
+                        data.submissions.forEach(s => {
+                            const tq = s.totalQuestions || totalQ || s.answers.length;
+                            const ac = s.answers.length;
+                            const prog = tq > 0 ? Math.round((ac/tq)*100) : 0;
+                            this.connectedCandidates.set(s.candidateId, {
+                                armyNumber: s.armyNumber, name: s.name, rank: s.rank, unit: s.unit,
+                                progress: prog, answeredCount: ac, score: s.score,
+                                totalQuestions: tq, percentage: s.percentage,
+                                status: prog === 100 ? 'completed' : 'active'
+                            });
+                        });
+                        this.updateCandidatesTable();
+                    } else { this.showEmptyState(); }
+                } catch(e) { this.showEmptyState(); }
+            }
+
+            showEmptyState() {
+                this.connectedCandidates.clear();
+                document.getElementById('candidatesTableBody').innerHTML = `
+                    <tr><td colspan="5" style="padding:36px;text-align:center;color:var(--text-muted);">
+                        <div style="font-size:1.8rem;margin-bottom:6px;opacity:0.5;">👥</div>
+                        Candidates will appear here when they start the exam
+                    </td></tr>`;
+                document.getElementById('totalCandidates').textContent = '0';
+                document.getElementById('activeCandidates').textContent = '0';
+                document.getElementById('averageProgress').textContent = '0%';
+                document.getElementById('monitoringBadge').textContent = '0 CANDIDATES';
+            }
+
+            updateCandidatesTable() {
+                const tbody = document.getElementById('candidatesTableBody');
+                tbody.innerHTML = '';
+                let progressSum = 0;
+
+                this.connectedCandidates.forEach((c) => {
+                    const cls = c.status === 'completed' ? 'status-completed' : 'status-active';
+                    const txt = c.status === 'completed' ? 'COMPLETED' : 'ACTIVE';
+                    progressSum += (c.progress || 0);
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${escapeHtmlText(c.armyNumber)}</strong></td>
+                        <td>
+                            <div style="font-weight:700; color:var(--text-primary);">${escapeHtmlText(c.name)}</div>
+                            <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtmlText(c.rank||'—')} · ${escapeHtmlText(c.unit||'—')}</div>
+                        </td>
+                        <td class="progress-cell">
+                            <div style="font-size:0.8rem; font-weight:600;">${c.progress}% (${c.answeredCount||0}/${c.totalQuestions||0})</div>
+                            <div class="progress-mini"><div class="progress-mini-fill" style="width:${c.progress}%"></div></div>
+                        </td>
+                        <td>
+                            <span class="status-badge ${cls}">${txt}</span>
+                            ${c.percentage !== undefined ? `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:3px;">Score: ${escapeHtmlText(c.percentage)}%</div>` : ''}
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-ghost" style="padding:5px 12px; font-size:0.76rem;"
+                                onclick="window.ui.viewCandidateDetails('${escapeHtmlText(c.armyNumber)}')">View</button>
+                            ${c.status === 'active' ? `<button type="button" class="btn btn-danger" style="padding:5px 12px; font-size:0.76rem; margin-left:6px;"
+                                onclick="window.ui.releaseSession('${escapeHtmlText(c.armyNumber)}')">Release Session</button>` : ''}
+                        </td>`;
+                    tbody.appendChild(row);
+                });
+
+                const total  = this.connectedCandidates.size;
+                const active = [...this.connectedCandidates.values()].filter(c => c.status==='active'||c.status==='completed').length;
+                const avgProg = total > 0 ? Math.round(progressSum / total) : 0;
+
+                document.getElementById('totalCandidates').textContent = total;
+                document.getElementById('activeCandidates').textContent = active;
+                document.getElementById('averageProgress').textContent = avgProg + '%';
+                document.getElementById('monitoringBadge').textContent = total + ' CANDIDATES';
+            }
+
+            viewCandidateDetails(armyNumber) {
+                const c = this.connectedCandidates.get(armyNumber);
+                if (c) {
+                    openInfoModal(
+                        `Candidate: ${c.name}`,
+                        `Service ID: ${c.armyNumber}\nRank: ${c.rank || 'N/A'}\nUnit: ${c.unit || 'N/A'}\nProgress: ${c.progress}% (${c.answeredCount || 0}/${c.totalQuestions || 0})\nScore: ${c.score || 0} (${c.percentage || 0}%)\nStatus: ${(c.status || '').toUpperCase()}`
+                    );
+                }
+            }
+
+            async releaseSession(armyNumber) {
+                const candidate = this.connectedCandidates.get(armyNumber);
+                const label = candidate?.name ? `${candidate.name} (${armyNumber})` : armyNumber;
+                if (!window.confirm(`Release the active session for ${label}? This disconnects its current terminal and permits a new login on an authorised backup terminal.`)) return;
+                try {
+                    const response = await fetch(`http://localhost:9611/api/admin/release-session/${encodeURIComponent(armyNumber)}`, { method: 'POST' });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) throw new Error(result.error || 'Session release failed');
+                    this.connectedCandidates.delete(armyNumber);
+                    this.updateCandidatesTable();
+                    this.log(`🔓 Released session for ${armyNumber}`, 'success');
+                    showNotification({ type: 'success', title: 'Session Released', message: `${armyNumber} can now sign in on a backup terminal.` });
+                } catch (error) {
+                    this.log(`❌ Release failed: ${error.message}`, 'error');
+                    showNotification({ type: 'error', title: 'Release Failed', message: error.message });
+                }
+            }
         }
-        
-        .loading-bar {
-            width: 200px;
-            height: 4px;
-            background: #eee;
-            border-radius: 2px;
-            overflow: hidden;
-            margin: 20px auto 0;
+
+        // ─── Global functions ────────────────────────────────────────────────
+        function startServer()  { window.enhancedUI?.startServer(); }
+        function stopServer()   { window.enhancedUI?.stopServer(); }
+        function startExam()    { window.enhancedUI?.startExam(); }
+        function exportResults(){ window.ui?.exportResultsWord(); }
+
+        async function testExport() {
+            try {
+                const result = await window.electronAPI.exportResultsWord();
+                openInfoModal(result.success ? 'Export OK' : 'Export Failed', result.success ? 'File saved: ' + result.filePath : 'Export failed: ' + result.error);
+            } catch(e) { openInfoModal('Export Error', e.message); }
         }
-        
-        .loading-progress {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, #007bff, #0056b3);
-            animation: loading 2s infinite;
+
+        async function uploadUsersFile() {
+            const btn = document.getElementById('usersBtn');
+            const orig = btn.innerHTML;
+            btn.innerHTML = '⏳ Opening…'; btn.disabled = true;
+            try {
+                const result = await window.electronAPI.uploadUsersFile();
+                const el = document.getElementById('usersStatus');
+                if (result.success) {
+                    window.enhancedUI?.log(`✅ Users: ${result.usersCount} loaded`, 'success');
+                    el.innerHTML = `✅ ${escapeHtmlText(result.fileName)} (${result.usersCount} candidates)`;
+                    el.className = 'upload-status status-success';
+                } else {
+                    window.enhancedUI?.log(`❌ Upload failed: ${result.error}`, 'error');
+                    el.innerHTML = `❌ ${escapeHtmlText(result.error)}`;
+                    el.className = 'upload-status status-error';
+                }
+            } catch(e) { window.enhancedUI?.log('💥 ' + e.message, 'error'); }
+            btn.innerHTML = orig; btn.disabled = false;
         }
-        
-        @keyframes loading {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(100%); }
+
+        async function uploadQuestionsFile() {
+            const btn = document.getElementById('questionsBtn');
+            const orig = btn.innerHTML;
+            btn.innerHTML = '⏳ Opening…'; btn.disabled = true;
+            try {
+                const result = await window.electronAPI.uploadQuestionsFile();
+                const el = document.getElementById('questionsStatus');
+                if (result.success) {
+                    window.enhancedUI?.log(`✅ Questions: ${result.questionsCount} loaded, ${result.totalMarks} marks`, 'success');
+                    el.innerHTML = `✅ ${escapeHtmlText(result.fileName)} (${result.questionsCount} questions · ${result.totalMarks} marks)`;
+                    el.className = 'upload-status status-success';
+                    if (Array.isArray(result.questions)) {
+                        window.enhancedUI.questions = result.questions;
+                        renderQuestionBank(result.questions);
+                    }
+                } else {
+                    window.enhancedUI?.log(`❌ Upload failed: ${result.error}`, 'error');
+                    el.innerHTML = `❌ ${escapeHtmlText(result.error)}`;
+                    el.className = 'upload-status status-error';
+                }
+            } catch(e) { window.enhancedUI?.log('💥 ' + e.message, 'error'); }
+            btn.innerHTML = orig; btn.disabled = false;
         }
-        
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+
+        function broadcastMessage() { window.enhancedUI?.log('📢 Broadcast message', 'info'); }
+        function forceSubmitAll()   { window.enhancedUI?.log('⏰ Force submit all', 'info'); }
+        function extendExamTime()   { window.enhancedUI?.log('➕ Extend time', 'info'); }
+        function clearLogs()        {
+            document.getElementById('logContainer').innerHTML = '';
+            if (window.enhancedUI) { window.enhancedUI.logCount = 0; document.getElementById('logCount').textContent = '0 ENTRIES'; }
+            window.enhancedUI?.log('🗑️ Logs cleared', 'info');
         }
-        
-        .notification-toast {
-            display: none;
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            padding: 20px;
-            max-width: 350px;
-            z-index: 9999;
-            border-left: 4px solid #007bff;
+        function exportLogs() { window.enhancedUI?.log('💾 Exporting logs…', 'info'); }
+
+        function showAboutDialog() {
+            openInfoModal(
+                'Army Examination System v3.0.0',
+                'Professional examination management platform for the Indian Army.\n\nDeveloped by Ishap Kapri\nKapri Software Pvt Ltd\nEmail: kaprisoftware.pvt.ltd@gmail.com'
+            );
         }
-        
-        .notification-toast.show {
-            display: block !important;
-            animation: slideIn 0.3s ease-out;
+
+        function showSupportDialog() {
+            openInfoModal(
+                'Technical Support',
+                'Email: kaprisoftware.pvt.ltd@gmail.com\nWebsite: https://kaprisoftware.com\n\n© 2025 Kapri Software Pvt Ltd'
+            );
         }
-        
-        .notification-content {
-            display: flex;
-            align-items: flex-start;
+
+        // Loading / notification helpers
+        function showLoading(msg='Loading…', details='') {
+            document.getElementById('loadingMessage').textContent = msg;
+            document.getElementById('loadingDetails').textContent = details;
+            document.getElementById('loadingOverlay').classList.add('show');
         }
-        
-        .notification-icon {
-            margin-right: 12px;
-            font-size: 24px;
+        function hideLoading() { document.getElementById('loadingOverlay').classList.remove('show'); }
+        function showNotification(data) {
+            const icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
+            document.getElementById('notificationIcon').textContent   = icons[data.type] || 'ℹ️';
+            document.getElementById('notificationTitle').textContent  = data.title || 'Notification';
+            document.getElementById('notificationMessage').textContent= data.message || '';
+            document.getElementById('notificationToast').classList.add('show');
+            setTimeout(hideNotification, 5000);
         }
-        
-        .notification-text {
-            flex: 1;
+        function hideNotification() { document.getElementById('notificationToast').classList.remove('show'); }
+
+        // ─── Question Bank & Drag-and-Drop Image Upload ──────────────────────
+        const MAX_IMG_BYTES = 5 * 1024 * 1024;
+        const ALLOWED_IMG_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+        let pendingQuestionImageFile = null;
+        let pendingRemoveExistingImage = false;
+        let currentPreviewObjectUrl = null;
+
+        function formatBytes(bytes) {
+            if (!bytes) return '0 KB';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
         }
-        
-        .notification-text h4 {
-            margin: 0 0 8px 0;
-            font-size: 16px;
-            color: #333;
+
+        function renderQuestionBank(questions) {
+            const list = document.getElementById('questionBankList');
+            const badge = document.getElementById('questionBankBadge');
+            if (!list) return;
+
+            const items = Array.isArray(questions) ? questions : [];
+            const totalMarks = items.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
+            if (badge) {
+                badge.textContent = `${items.length} QUESTIONS · ${totalMarks} MARKS`;
+            }
+
+            if (items.length === 0) {
+                list.innerHTML = `
+                    <div style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem; background:var(--canvas-bg); border:1px solid var(--border-slate); border-radius:8px;">
+                        No questions loaded yet. Click <strong>+ Add Question</strong> or upload a DOCX file.
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            items.forEach((q, idx) => {
+                const hasImg = Boolean(q.imageUrl || (Array.isArray(q.images) && q.images.length > 0));
+                const qNum = q.id || (idx + 1);
+                const row = document.createElement('div');
+                row.className = 'qb-item';
+                row.innerHTML = `
+                    <div class="qb-item-main">
+                        <div class="qb-item-title">Q${escapeHtmlText(qNum)}. ${escapeHtmlText(q.text)}</div>
+                        <div class="qb-item-meta">
+                            <span class="qb-pill">${q.type === 'truefalse' ? 'True / False' : 'MCQ'}</span>
+                            <span class="qb-pill">${Number(q.marks) || 1} Marks</span>
+                            <span class="qb-pill">Ans: ${escapeHtmlText(q.correctAnswer || 'A')}</span>
+                            ${hasImg ? '<span class="qb-pill qb-pill-img">🖼️ Image Attached</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="qb-item-actions">
+                        <button type="button" class="btn btn-ghost" style="padding:6px 12px; font-size:0.76rem;" onclick="openQuestionModal('${escapeHtmlText(qNum)}')">Edit</button>
+                        <button type="button" class="btn btn-danger" style="padding:6px 12px; font-size:0.76rem;" onclick="deleteQuestionItem('${escapeHtmlText(qNum)}')">Delete</button>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
         }
-        
-        .notification-text p {
-            margin: 0;
-            color: #666;
-            font-size: 14px;
-            line-height: 1.4;
+
+        function onQuestionTypeChange() {
+            const type = document.getElementById('qType').value;
+            const optA = document.getElementById('qOptA');
+            const optB = document.getElementById('qOptB');
+            const optCWrap = document.getElementById('qOptCWrap');
+            const optDWrap = document.getElementById('qOptDWrap');
+            const correctSel = document.getElementById('qCorrectAnswer');
+
+            if (type === 'truefalse') {
+                if (!optA.value) optA.value = 'True';
+                if (!optB.value) optB.value = 'False';
+                optCWrap.style.display = 'none';
+                optDWrap.style.display = 'none';
+                if (correctSel.value === 'C' || correctSel.value === 'D') {
+                    correctSel.value = 'A';
+                }
+            } else {
+                optCWrap.style.display = '';
+                optDWrap.style.display = '';
+            }
         }
-        
-        .notification-close {
-            background: none;
-            border: none;
-            font-size: 18px;
-            cursor: pointer;
-            color: #999;
-            padding: 0;
-            margin-left: 10px;
+
+        function setImagePreview(src, metaText) {
+            const wrap = document.getElementById('qImagePreviewWrap');
+            const img = document.getElementById('qImagePreview');
+            const meta = document.getElementById('qImageMeta');
+            if (!wrap || !img) return;
+            img.src = src;
+            if (meta) meta.textContent = metaText || 'Image attached';
+            wrap.classList.add('visible');
         }
-        
-        .notification-close:hover {
-            color: #333;
+
+        function clearImagePreviewUI() {
+            const wrap = document.getElementById('qImagePreviewWrap');
+            const img = document.getElementById('qImagePreview');
+            const input = document.getElementById('qImageInput');
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+            if (img) img.src = '';
+            if (wrap) wrap.classList.remove('visible');
+            if (input) input.value = '';
         }
-        
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
+
+        function removeSelectedQuestionImage() {
+            pendingQuestionImageFile = null;
+            pendingRemoveExistingImage = true;
+            clearImagePreviewUI();
         }
-    </style>
+
+        async function compressImageClientSide(file) {
+            return new Promise((resolve) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxDim = 1600;
+                        let { width, height } = img;
+                        const needsResize = width > maxDim || height > maxDim;
+                        if (needsResize) {
+                            const scale = Math.min(maxDim / width, maxDim / height);
+                            width = Math.max(1, Math.round(width * scale));
+                            height = Math.max(1, Math.round(height * scale));
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        const targetMime = file.type === 'image/png' && !needsResize ? 'image/png' : 'image/webp';
+                        canvas.toBlob((blob) => {
+                            URL.revokeObjectURL(url);
+                            if (blob && (needsResize || blob.size < file.size)) {
+                                const ext = targetMime === 'image/png' ? 'png' : 'webp';
+                                const baseName = file.name.replace(/\.[^.]+$/, '');
+                                const optimizedFile = new File([blob], `${baseName}.${ext}`, { type: targetMime });
+                                resolve({ file: optimizedFile, width, height, compressed: true });
+                            } else {
+                                resolve({ file, width: img.width, height: img.height, compressed: false });
+                            }
+                        }, targetMime, 0.84);
+                    } catch (e) {
+                        URL.revokeObjectURL(url);
+                        resolve({ file, width: img.width, height: img.height, compressed: false });
+                    }
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    resolve({ file, width: 0, height: 0, compressed: false });
+                };
+                img.src = url;
+            });
+        }
+
+        async function handleQuestionImageFile(file) {
+            const errEl = document.getElementById('qFormError');
+            if (errEl) errEl.textContent = '';
+
+            if (!file) return;
+            const extOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+            if (!ALLOWED_IMG_TYPES.has(file.type) && !extOk) {
+                if (errEl) errEl.textContent = 'Invalid file type. Please select a JPG, PNG, or WebP image.';
+                return;
+            }
+            if (file.size > MAX_IMG_BYTES) {
+                if (errEl) errEl.textContent = `Image size (${formatBytes(file.size)}) exceeds the 5 MB limit.`;
+                return;
+            }
+
+            const originalSize = file.size;
+            const result = await compressImageClientSide(file);
+            pendingQuestionImageFile = result.file;
+            pendingRemoveExistingImage = false;
+
+            if (currentPreviewObjectUrl) URL.revokeObjectURL(currentPreviewObjectUrl);
+            currentPreviewObjectUrl = URL.createObjectURL(result.file);
+
+            const dims = result.width && result.height ? `${result.width}×${result.height}px · ` : '';
+            const sizeLabel = result.compressed && result.file.size < originalSize
+                ? `${formatBytes(originalSize)} → ${formatBytes(result.file.size)} (optimized)`
+                : formatBytes(result.file.size);
+            setImagePreview(currentPreviewObjectUrl, `${result.file.name} · ${dims}${sizeLabel}`);
+        }
+
+        function openQuestionModal(editId = '') {
+            const modal = document.getElementById('questionFormModal');
+            const title = document.getElementById('qModalTitle');
+            const errEl = document.getElementById('qFormError');
+            if (errEl) errEl.textContent = '';
+
+            pendingQuestionImageFile = null;
+            pendingRemoveExistingImage = false;
+            clearImagePreviewUI();
+
+            const existing = editId
+                ? (window.enhancedUI?.questions || []).find(q => String(q.id) === String(editId))
+                : null;
+
+            document.getElementById('qEditId').value = existing ? existing.id : '';
+            title.textContent = existing ? `Edit Question #${existing.id}` : 'Add Exam Question';
+
+            document.getElementById('qText').value = existing ? existing.text : '';
+            document.getElementById('qType').value = existing ? (existing.type || 'mcq') : 'mcq';
+            document.getElementById('qMarks').value = existing ? (existing.marks || 1) : 1;
+            document.getElementById('qCategory').value = existing ? (existing.category || 'general') : 'general';
+
+            const findOpt = (ltr) => existing?.options?.find(o => o.letter === ltr)?.text || '';
+            document.getElementById('qOptA').value = existing ? findOpt('A') : '';
+            document.getElementById('qOptB').value = existing ? findOpt('B') : '';
+            document.getElementById('qOptC').value = existing ? findOpt('C') : '';
+            document.getElementById('qOptD').value = existing ? findOpt('D') : '';
+            document.getElementById('qCorrectAnswer').value = existing ? (existing.correctAnswer || 'A') : 'A';
+
+            onQuestionTypeChange();
+
+            const existingImg = existing?.imageUrl || (Array.isArray(existing?.images) && existing.images[0]) || null;
+            if (existingImg) {
+                const resolvedSrc = existingImg.startsWith('/') ? `http://localhost:9611${existingImg}` : existingImg;
+                setImagePreview(resolvedSrc, 'Current attached image');
+            }
+
+            modal.classList.add('open');
+        }
+
+        function closeQuestionModal() {
+            const modal = document.getElementById('questionFormModal');
+            if (modal) modal.classList.remove('open');
+            clearImagePreviewUI();
+            pendingQuestionImageFile = null;
+            pendingRemoveExistingImage = false;
+        }
+
+        async function saveQuestionForm() {
+            const errEl = document.getElementById('qFormError');
+            const saveBtn = document.getElementById('saveQuestionBtn');
+            if (errEl) errEl.textContent = '';
+
+            // Ensure exam server is online so multipart upload & image hosting work cleanly
+            if (!window.enhancedUI?.isServerRunning) {
+                if (errEl) errEl.textContent = 'Starting exam server...';
+                await window.enhancedUI?.startServer();
+                if (!window.enhancedUI?.isServerRunning) {
+                    if (errEl) errEl.textContent = 'Please start the Exam Server first to save questions with images.';
+                    return;
+                }
+                if (errEl) errEl.textContent = '';
+            }
+
+            const editId = document.getElementById('qEditId').value.trim();
+            const type = document.getElementById('qType').value;
+            const formData = new FormData();
+            formData.append('text', document.getElementById('qText').value.trim());
+            formData.append('type', type);
+            formData.append('marks', document.getElementById('qMarks').value);
+            formData.append('category', document.getElementById('qCategory').value.trim() || 'general');
+            formData.append('optionA', document.getElementById('qOptA').value.trim());
+            formData.append('optionB', document.getElementById('qOptB').value.trim());
+            if (type !== 'truefalse') {
+                formData.append('optionC', document.getElementById('qOptC').value.trim());
+                formData.append('optionD', document.getElementById('qOptD').value.trim());
+            }
+            formData.append('correctAnswer', document.getElementById('qCorrectAnswer').value);
+
+            if (pendingQuestionImageFile) {
+                formData.append('image', pendingQuestionImageFile, pendingQuestionImageFile.name);
+            } else if (pendingRemoveExistingImage) {
+                formData.append('removeImage', 'true');
+            }
+
+            const origText = saveBtn.textContent;
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving…';
+
+            try {
+                const url = editId
+                    ? `http://localhost:9611/api/questions/${encodeURIComponent(editId)}`
+                    : 'http://localhost:9611/api/questions';
+                const method = editId ? 'PUT' : 'POST';
+
+                const res = await fetch(url, { method, body: formData });
+                const data = await res.json();
+
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to save question');
+                }
+
+                window.enhancedUI?.log(`✅ Question #${data.question.id} ${editId ? 'updated' : 'added'} (${data.count} total)`, 'success');
+                showNotification({ type: 'success', title: 'Question Saved', message: `Question #${data.question.id} saved successfully.` });
+                closeQuestionModal();
+                await window.enhancedUI?.fetchQuestions();
+            } catch (error) {
+                if (errEl) errEl.textContent = error.message;
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = origText;
+            }
+        }
+
+        async function deleteQuestionItem(id) {
+            if (!window.enhancedUI?.isServerRunning) {
+                showNotification({ type: 'warning', title: 'Server Offline', message: 'Start the exam server to manage questions.' });
+                return;
+            }
+            try {
+                const res = await fetch(`http://localhost:9611/api/questions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
+                window.enhancedUI?.log(`🗑️ Question #${id} deleted`, 'info');
+                await window.enhancedUI?.fetchQuestions();
+            } catch (e) {
+                showNotification({ type: 'error', title: 'Delete Failed', message: e.message });
+            }
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            window.enhancedUI = new EnhancedInvigilatorUI();
+            window.ui = window.enhancedUI;
+
+            // Wire image file input & drag-and-drop dropzone
+            const imgInput = document.getElementById('qImageInput');
+            const dropzone = document.getElementById('qImageDropzone');
+            if (imgInput) {
+                imgInput.addEventListener('change', (e) => {
+                    if (e.target.files && e.target.files[0]) {
+                        handleQuestionImageFile(e.target.files[0]);
+                    }
+                });
+            }
+            if (dropzone) {
+                ['dragenter', 'dragover'].forEach(evt => {
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.add('drag-over');
+                    });
+                });
+                ['dragleave', 'drop'].forEach(evt => {
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.remove('drag-over');
+                    });
+                });
+                dropzone.addEventListener('drop', (e) => {
+                    const file = e.dataTransfer?.files?.[0];
+                    if (file) handleQuestionImageFile(file);
+                });
+            }
+        });
+
+        // IPC / API event wiring
+        if (window.electronAPI) {
+            if (window.electronAPI.getDocxStatus) {
+                window.electronAPI.getDocxStatus()
+                    .then(s => window.enhancedUI?.log(`📦 Export: ${s.exportFormat}`, 'info'))
+                    .catch(() => {});
+            }
+        }
+    </script>
 </body>
 </html>

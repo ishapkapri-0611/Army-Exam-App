@@ -3,8 +3,8 @@
 ## 📋 SOFTWARE INFORMATION
 
 **Product Name**: Army Examination System  
-**Version**: 2.0.0  
-**Release Date**: 2025  
+**Version**: 3.0.0  
+**Release Year**: 2026  
 **Platform**: Windows 10/11 (64-bit)  
 **Architecture**: Electron-based Desktop Application  
 
@@ -95,12 +95,20 @@ Specifically developed for conducting secure, offline army examinations with rea
 
 ## 🔄 VERSION HISTORY
 
+**v3.0.0** (2026) - Current
+- Professional UI redesign (dark navy + gold military theme)
+- Image support in MCQ and True/False questions
+- Negative marking for True/False (-0.25 per wrong answer)
+- Individual candidate timer (full duration regardless of join time)
+- Letter grading system (A, B, C, D, E, F)
+- New army number format support (e.g. 145699Z)
+- Correct image-to-question assignment
+- Improved mark calculation and topper selection
+
 **v2.0.0** (2025)
 - Complete rewrite with modern architecture
 - Enhanced security features
 - Auto-discovery network system
-- Professional UI/UX design
-- Comprehensive monitoring system
 - Word document integration
 
 **v1.0.0** (Previous)
@@ -143,7 +151,7 @@ Email: ishapkapri4@gmail.com
 
 ---
 
-**Army Examination System v2.0.0**  
+**Army Examination System v3.0.0**  
 *Professional. Secure. Reliable.*  
 
 © 2025 Kapri Software Pvt Ltd. All rights reserved.  

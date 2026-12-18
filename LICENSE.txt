@@ -44,5 +44,5 @@ For technical support or licensing inquiries:
 Email: ishapkapri4@gmail.com
 
 
-Army Examination System v2.0.0
+Army Examination System v3.0.0
 © 2025 Kapri Software Private Limited(KSPL). All rights reserved.

@@ -3,7 +3,7 @@
 
 ; Custom installer messages
 !define PRODUCT_NAME "Army Exam Invigilator"
-!define PRODUCT_VERSION "2.0.0"
+!define PRODUCT_VERSION "3.0.0"
 !define PRODUCT_PUBLISHER "Kapri Software Pvt Ltd."
 !define PRODUCT_WEB_SITE "https://kaprisoftware.com"
 !define PRODUCT_SUPPORT_EMAIL "kaprisoftware.pvt.ltd@gmail.com"

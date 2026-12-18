@@ -3,293 +3,689 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Candidate Login - Army Examination</title>
-    
+    <title>Candidate Login — Indian Army Examination Portal</title>
     <style>
         :root {
-            --primary-bg: #f0f2f5;
-            --secondary-bg: #ffffff;
-            --header-bg: #1c2b3a;
-            --primary-text: #333333;
-            --secondary-text: #6c757d;
-            --accent-color: #0056b3;
-            --success-color: #28a745;
-            --error-color: #dc3545;
-            --warning-color: #ffc107;
-            --font-main: 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            --olive-primary:    #3B5323;
+            --olive-hover:      #2F431B;
+            --olive-tint:       #F0F4EB;
+            --olive-border:     #C5D4B4;
+            --navy-command:     #1B263B;
+            --navy-surface:     #24344D;
+            --canvas-bg:        #F8FAFC;
+            --card-bg:          #FFFFFF;
+            --border-slate:     #E2E8F0;
+            --border-strong:    #CBD5E1;
+            --text-primary:     #0F172A;
+            --text-secondary:   #475569;
+            --text-muted:       #64748B;
+            --status-answered:  #16A34A;
+            --status-danger:    #DC2626;
+            --status-warning:   #D97706;
+            --shadow-card:      0 10px 30px -5px rgba(27, 38, 59, 0.08), 0 4px 10px -2px rgba(27, 38, 59, 0.04);
+        }
+
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
 
         body {
-            font-family: var(--font-main);
-            margin: 0;
-            background-color: var(--primary-bg);
-            color: var(--primary-text);
+            font-family: 'Inter', 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--canvas-bg);
+            background-image:
+                radial-gradient(rgba(27, 38, 59, 0.04) 1px, transparent 1px),
+                linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(241, 245, 249, 0.98) 100%);
+            background-size: 24px 24px, 100% 100%;
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
             display: flex;
             flex-direction: column;
-            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
         }
 
+        /* ─── TOP COMMAND HEADER ─── */
         .header {
-            background-color: var(--header-bg);
-            color: white;
-            padding: 15px 30px;
+            background: var(--navy-command);
+            color: #FFFFFF;
+            padding: 0 32px;
+            height: 68px;
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            justify-content: space-between;
+            border-bottom: 3px solid var(--olive-primary);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+            flex-shrink: 0;
         }
 
-        .header-logo {
-            font-size: 1.8em;
-            font-weight: bold;
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
         }
 
-        .header-logo .emblem {
-            font-size: 1.5em;
-            margin-right: 10px;
+        .header-emblem {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #FFFFFF;
+            line-height: 1.25;
+        }
+
+        .header-subtitle {
+            font-size: 0.78rem;
+            color: #CBD5E1;
+            font-weight: 400;
         }
 
         .header-actions {
             display: flex;
-            gap: 15px;
+            align-items: center;
+            gap: 12px;
         }
 
-        .btn-header {
-            background-color: transparent;
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            padding: 8px 16px;
+        .security-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #E2E8F0;
+            letter-spacing: 0.3px;
+        }
+
+        .btn-ghost-header {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #FFFFFF;
+            padding: 7px 16px;
             border-radius: 6px;
             cursor: pointer;
-            font-size: 0.9em;
-            transition: background-color 0.3s, border-color 0.3s;
+            font-size: 0.82rem;
+            font-weight: 600;
+            font-family: inherit;
+            transition: background-color 0.2s, border-color 0.2s;
         }
 
-        .btn-header:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            border-color: rgba(255, 255, 255, 0.5);
+        .btn-ghost-header:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.45);
         }
 
+        /* ─── MAIN CONTAINER ─── */
         .main-container {
             flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 32px 20px;
         }
 
         .login-card {
-            background-color: var(--secondary-bg);
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
             width: 100%;
-            max-width: 450px;
+            max-width: 470px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+        }
+
+        .card-head {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            padding: 26px 32px 22px;
             text-align: center;
-        }
-
-        .login-title {
-            font-size: 2em;
-            margin-bottom: 15px;
-            color: var(--header-bg);
-        }
-
-        .login-subtitle {
-            font-size: 1.1em;
-            color: var(--secondary-text);
-            margin-bottom: 30px;
-        }
-
-        .form-group {
-            margin-bottom: 25px;
-            text-align: left;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: var(--primary-text);
-        }
-
-        .input-wrapper {
+            border-bottom: 3px solid var(--olive-primary);
             position: relative;
         }
 
-        input[type="text"] {
-            width: 100%;
-            padding: 14px 18px;
-            border: 1px solid #ced4da;
-            border-radius: 8px;
-            font-size: 1em;
-            box-sizing: border-box;
-            transition: border-color 0.2s, box-shadow 0.2s;
+        .card-emblem-wrap {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 12px;
+            border-radius: 50%;
+            background: var(--olive-primary);
+            border: 2px solid rgba(255, 255, 255, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
         }
 
-        input[type="text"]:focus {
-            outline: none;
-            border-color: var(--accent-color);
-            box-shadow: 0 0 0 3px rgba(0, 86, 179, 0.2);
+        .card-kicker {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.4px;
+            color: #94A3B8;
+            margin-bottom: 4px;
         }
 
-        .btn {
-            background-color: var(--accent-color);
-            color: white;
-            border: none;
-            padding: 15px 30px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 1.1em;
-            font-weight: 600;
-            width: 100%;
-            transition: background-color 0.3s, transform 0.2s;
-            margin-top: 10px;
+        .card-title {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            letter-spacing: -0.2px;
+            margin-bottom: 4px;
         }
 
-        .btn:hover:not(:disabled) {
-            background-color: #004494;
-            transform: translateY(-2px);
+        .card-subtitle {
+            font-size: 0.875rem;
+            color: #CBD5E1;
+            line-height: 1.5;
         }
 
-        .btn:disabled {
-            background-color: #a0a0a0;
-            cursor: not-allowed;
+        .card-body {
+            padding: 28px 32px 30px;
         }
 
-        .btn-secondary {
-            background-color: transparent;
-            color: var(--accent-color);
-            border: 2px solid var(--accent-color);
-            margin-top: 15px;
-        }
-        
-        .btn-secondary:hover:not(:disabled) {
-            background-color: rgba(0, 86, 179, 0.1);
-        }
-
+        /* ─── SERVER STATUS PANEL ─── */
         .status-panel {
-            background-color: #f8f9fa;
-            border: 1px solid #e9ecef;
-            padding: 20px;
+            background: var(--canvas-bg);
+            border: 1px solid var(--border-slate);
             border-radius: 8px;
-            margin-bottom: 30px;
+            padding: 12px 16px;
+            margin-bottom: 22px;
         }
 
         .status-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 1em;
-            margin-bottom: 12px;
+            font-size: 0.83rem;
+            padding: 5px 0;
+            gap: 12px;
         }
-        .status-item:last-child {
-            margin-bottom: 0;
+
+        .status-item + .status-item {
+            border-top: 1px solid var(--border-slate);
+            margin-top: 4px;
+            padding-top: 9px;
         }
 
         .status-label {
-            font-weight: 500;
-        }
-
-        .status-value {
-            display: flex;
-            align-items: center;
+            color: var(--text-secondary);
             font-weight: 600;
         }
 
-        .status-indicator {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 10px;
-            transition: background-color 0.5s;
+        .status-value {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
         }
 
-        .online { background-color: var(--success-color); }
-        .offline { background-color: var(--error-color); }
-        .searching { background-color: var(--warning-color); animation: pulse 1.5s infinite ease-in-out; }
+        .status-indicator {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: inline-block;
+            background: var(--status-warning);
+        }
+
+        .status-indicator.searching {
+            background: var(--status-warning);
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+            animation: pulse 1.4s ease-in-out infinite;
+        }
+
+        .status-indicator.online {
+            background: var(--status-answered);
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+        }
+
+        .status-indicator.offline {
+            background: var(--status-danger);
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+        }
 
         @keyframes pulse {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(0.8); opacity: 0.7; }
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: 0.55; transform: scale(0.85); }
         }
 
+        /* ─── FORM FIELDS ─── */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 7px;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        .label-optional {
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 14px;
+            background: #FFFFFF;
+            border: 1.5px solid var(--border-strong);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.98rem;
+            font-family: inherit;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-input.with-toggle {
+            padding-right: 44px;
+            letter-spacing: 0.4px;
+        }
+
+        .form-input::placeholder {
+            color: #94A3B8;
+            font-weight: 400;
+            letter-spacing: 0.2px;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--olive-primary);
+            box-shadow: 0 0 0 3px rgba(59, 83, 35, 0.14);
+        }
+
+        .toggle-pw-btn {
+            position: absolute;
+            right: 10px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s, background-color 0.15s;
+        }
+
+        .toggle-pw-btn:hover {
+            color: var(--text-primary);
+            background: #F1F5F9;
+        }
+
+        .field-hint {
+            margin-top: 5px;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .form-error {
+            margin-top: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--status-danger);
+            min-height: 20px;
+        }
+
+        /* ─── BUTTONS ─── */
+        .btn {
+            width: 100%;
+            padding: 12px 18px;
+            border-radius: 8px;
+            font-size: 0.94rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: background-color 0.2s, border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--olive-primary);
+            color: #FFFFFF;
+            border: 1.5px solid var(--olive-primary);
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(59, 83, 35, 0.22);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--olive-hover);
+            border-color: var(--olive-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 83, 35, 0.28);
+        }
+
+        .btn-primary:disabled {
+            background: #94A3B8;
+            border-color: #94A3B8;
+            color: #FFFFFF;
+            cursor: not-allowed;
+            box-shadow: none;
+            opacity: 0.72;
+        }
+
+        .btn-secondary {
+            background: #FFFFFF;
+            color: var(--navy-command);
+            border: 1.5px solid var(--border-strong);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #F1F5F9;
+            border-color: var(--navy-command);
+        }
+
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* ─── FOOTER ─── */
         .footer {
-            background-color: var(--header-bg);
-            color: rgba(255, 255, 255, 0.7);
             text-align: center;
-            padding: 15px;
-            font-size: 0.9em;
+            padding: 14px 24px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border-slate);
+            background: #FFFFFF;
         }
 
+        /* ─── MODAL ─── */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 420px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            background: var(--navy-command);
+            color: #FFFFFF;
+            padding: 16px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--olive-primary);
+        }
+
+        .modal-header h3 {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: #CBD5E1;
+            font-size: 1.4rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .modal-close:hover {
+            color: #FFFFFF;
+        }
+
+        .modal-body {
+            padding: 22px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .modal-body strong {
+            color: var(--text-primary);
+        }
+
+        .modal-footer {
+            padding: 14px 22px;
+            background: var(--canvas-bg);
+            border-top: 1px solid var(--border-slate);
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .modal-footer .btn {
+            width: auto;
+            padding: 8px 20px;
+            margin: 0;
+        }
+
+        @media (max-width: 600px) {
+            .header {
+                padding: 0 16px;
+            }
+            .security-pill {
+                display: none;
+            }
+            .card-body, .card-head {
+                padding-left: 22px;
+                padding-right: 22px;
+            }
+        }
     </style>
 </head>
 <body>
     <header class="header">
-        <div class="header-logo">
-            <span class="emblem">🇮🇳</span>Indian Army Examination
+        <div class="header-brand">
+            <div class="header-emblem" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="M9 12l2 2 4-4" stroke="#84CC16"/>
+                </svg>
+            </div>
+            <div>
+                <div class="header-title">Indian Army Examination Portal</div>
+                <div class="header-subtitle">Secure Computer-Based Test Environment</div>
+            </div>
         </div>
         <div class="header-actions">
-            <button class="btn-header" onclick="showAbout()">About</button>
+            <span class="security-pill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                Proctored Kiosk Mode
+            </span>
+            <button type="button" class="btn-ghost-header" onclick="showAbout()">About</button>
         </div>
     </header>
 
     <main class="main-container">
         <div class="login-card">
-            <h1 class="login-title">Candidate Login</h1>
-            <p class="login-subtitle">Enter your credentials to begin the examination.</p>
-
-            <div class="status-panel">
-                <div class="status-item">
-                    <span class="status-label">Server Connection</span>
-                    <span id="serverStatus" class="status-value">
-                        <span class="status-indicator searching"></span>
-                        Searching...
-                    </span>
+            <div class="card-head">
+                <div class="card-emblem-wrap" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                        <polygon points="12 7 13.4 9.8 16.5 10.2 14.25 12.4 14.8 15.5 12 14 9.2 15.5 9.75 12.4 7.5 10.2 10.6 9.8 12 7" fill="#FFFFFF" stroke="none"/>
+                    </svg>
                 </div>
-                <div class="status-item">
-                    <span class="status-label">Network Status</span>
-                    <span id="networkStatus" class="status-value">Initializing...</span>
-                </div>
+                <div class="card-kicker">Official Examination Terminal</div>
+                <h1 class="card-title">Candidate Login</h1>
+                <p class="card-subtitle">Authenticate with your Service ID / Roll Number to proceed</p>
             </div>
 
-            <div class="form-group">
-                <label for="army-number">Army Number</label>
-                <div class="input-wrapper">
-                    <input type="text" id="army-number" placeholder="e.g., JC123456X" autocomplete="off">
+            <div class="card-body">
+                <div class="status-panel">
+                    <div class="status-item">
+                        <span class="status-label">Exam Server</span>
+                        <span id="serverStatus" class="status-value">
+                            <span class="status-indicator searching"></span>
+                            Searching...
+                        </span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Network Link</span>
+                        <span id="networkStatus" class="status-value">Initializing...</span>
+                    </div>
                 </div>
-                <div id="error-message" style="color: var(--error-color); margin-top: 8px; font-size: 0.9em;"></div>
+
+                <div class="form-group">
+                    <label class="form-label" for="army-number">
+                        <span>Service ID / Roll Number</span>
+                    </label>
+                    <div class="input-wrap">
+                        <input
+                            class="form-input"
+                            type="text"
+                            id="army-number"
+                            name="armyNumber"
+                            placeholder="e.g. JC123456A or 145699Z"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                    </div>
+                    <div class="field-hint">Enter assigned Army Number in uppercase without spaces</div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 8px;">
+                    <label class="form-label" for="candidate-password">
+                        <span>Password / Exam PIN</span>
+                        <span class="label-optional">Optional unless issued</span>
+                    </label>
+                    <div class="input-wrap">
+                        <input
+                            class="form-input with-toggle"
+                            type="password"
+                            id="candidate-password"
+                            name="password"
+                            placeholder="Leave blank if not assigned"
+                            autocomplete="off"
+                        />
+                        <button type="button" class="toggle-pw-btn" onclick="togglePasswordVisibility()" aria-label="Toggle password visibility" title="Show/Hide Password">
+                            <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="form-error" id="error-message" role="alert"></div>
+                </div>
+
+                <button type="button" class="btn btn-primary" onclick="handleLogin()" id="loginBtn" disabled>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                        <polyline points="10 17 15 12 10 7"/>
+                        <line x1="15" y1="12" x2="3" y2="12"/>
+                    </svg>
+                    <span id="loginBtnLabel">Login to Examination</span>
+                </button>
+
+                <button type="button" class="btn btn-secondary" onclick="refreshServerSearch()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    Find Exam Server
+                </button>
             </div>
-            
-            <button class="btn" onclick="handleLogin()" id="loginBtn">Login</button>
-            <button class="btn btn-secondary" onclick="refreshServerSearch()">Find Server</button>
         </div>
     </main>
 
     <footer class="footer">
-        <p>&copy; 2025 Kapri Software Pvt Ltd. All rights reserved. | Developed by Ishap Kapri for Indian Army</p>
+        © 2025 Kapri Software Pvt Ltd · Developed by Ishap Kapri for Indian Army
     </footer>
+
+    <!-- About Modal -->
+    <div id="aboutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="aboutTitle">Army Examination System</h3>
+                <button type="button" class="modal-close" onclick="closeAbout()" aria-label="Close">×</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 10px;"><strong>Candidate Application · v3.0.0</strong></p>
+                <p style="margin-bottom: 10px;">Secure computer-based testing workstation built for the Indian Army.</p>
+                <p><strong>Developer:</strong> Ishap Kapri<br>
+                <strong>Organization:</strong> Kapri Software Pvt Ltd<br>
+                <strong>Support:</strong> kaprisoftware.pvt.ltd@gmail.com</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="closeAbout()">Close</button>
+            </div>
+        </div>
+    </div>
 
     <script src="renderer.js" defer></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        console.log('Renderer initialized');
-        document.getElementById('army-number').focus();
-      });
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('army-number');
+            if (input) input.focus();
+        });
 
-      function showAbout() {
-        const aboutText = `Army Examination System - Candidate Application
-Version: 2.0.0
-Release: 2025
+        function togglePasswordVisibility() {
+            const pw = document.getElementById('candidate-password');
+            if (!pw) return;
+            pw.type = pw.type === 'password' ? 'text' : 'password';
+        }
 
-Developed with pride for the Indian Army.
+        function showAbout() {
+            const modal = document.getElementById('aboutModal');
+            if (modal) modal.classList.add('open');
+        }
 
-Lead Developer: Ishap Kapri
-Kapri Software Pvt Ltd.
-
-For technical support: kaprisoftware.pvt.ltd@gmail.com
-Website: https://kaprisoftware.com`;
-        alert(aboutText);
-      }
+        function closeAbout() {
+            const modal = document.getElementById('aboutModal');
+            if (modal) modal.classList.remove('open');
+        }
     </script>
 </body>
 </html>

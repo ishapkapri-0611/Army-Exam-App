@@ -5,7 +5,7 @@ class DocumentParser {
         console.log('DocumentParser initialized');
     }
 
-    // Parse Users Document with JC543031A format
+    // Parse Users Document with JC543031A or 145699Z format
     async parseUsersDocument(fileBuffer) {
         try {
             console.log('📁 Starting users document parsing...');
@@ -28,7 +28,7 @@ class DocumentParser {
             for (let i = 0; i < lines.length; i++) {
                 const line = lines[i];
                 try {
-                    // Expected format: JC543031A, John Doe, Captain, Unit 1
+                    // Expected format: JC543031A or 145699Z, John Doe, Captain, Unit 1
                     const parts = line.split(',').map(part => part.trim());
                     
                     if (parts.length >= 3) {
@@ -37,7 +37,7 @@ class DocumentParser {
                         const rank = parts[2].trim();
                         const unit = parts[3] ? parts[3].trim() : 'N/A';
                         
-                        // Validate Army Number format (JC543031A pattern)
+                        // Validate Army Number format (supports both JC543031A and 145699Z patterns)
                         if (this.isValidArmyNumber(armyNumber)) {
                             users.push({
                                 armyNumber: armyNumber,
@@ -67,7 +67,7 @@ class DocumentParser {
         }
     }
 
-    // Enhanced Questions Document Parser with improved MCQ and True/False support
+    // Enhanced Questions Document Parser with improved MCQ, True/False and Image support
     async parseQuestionsDocument(fileBuffer) {
         try {
             console.log('📝 Starting enhanced questions document parsing...');
@@ -76,84 +76,157 @@ class DocumentParser {
                 throw new Error('Empty file buffer provided');
             }
 
-            const result = await mammoth.extractRawText({ buffer: fileBuffer });
-            const text = result.value;
-            
-            console.log('📄 Raw text extracted, length:', text.length);
-            
-            // Clean up text and normalize line breaks
-            const cleanedText = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-            
-            // Split by multiple newlines to get question blocks, but also handle single line questions
-            const blocks = cleanedText.split(/\n\s*\n/).filter(block => block.trim());
+            // ─────────────────────────────────────────────────────────────────
+            // Step 1: Convert to HTML, embedding each image as a base64 data-URI
+            //         and replacing its <img> src with a unique __IMG_N__ token
+            //         so we can track exactly which paragraph each image lives in.
+            // ─────────────────────────────────────────────────────────────────
+            const imageMap = new Map(); // token → base64 data-URI
+            let imageCounter = 0;
+
+            const htmlResult = await mammoth.convertToHtml(
+                { buffer: fileBuffer },
+                {
+                    convertImage: mammoth.images.imgElement(async (image) => {
+                        try {
+                            const b64 = await image.read('base64');
+                            const dataUri = `data:${image.contentType};base64,${b64}`;
+                            const token = `__IMG_${imageCounter++}__`;
+                            imageMap.set(token, dataUri);
+                            return { src: token };
+                        } catch (imgErr) {
+                            console.warn('⚠️ Could not process image:', imgErr.message);
+                            return { src: '' };
+                        }
+                    })
+                }
+            );
+
+            const htmlContent = htmlResult.value;
+            console.log(`🖼️  Total images found: ${imageMap.size}`);
+
+            // ─────────────────────────────────────────────────────────────────
+            // Step 2: Split HTML into a flat, ordered list of "segments".
+            //         Each segment is either a text line OR an image token.
+            //         This preserves exact document order and avoids any
+            //         index-matching heuristics.
+            // ─────────────────────────────────────────────────────────────────
+            // Split on paragraph / list-item boundaries
+            const rawSegments = htmlContent.split(/<\/p>|<\/li>|<br\s*\/?>/i);
+
+            // ordered list: { type: 'text'|'image', value: string }
+            const segments = [];
+
+            for (const seg of rawSegments) {
+                // Extract image tokens from this paragraph first
+                const imgTokens = [];
+                const cleanedSeg = seg.replace(/<img[^>]+src="(__IMG_\d+__)"[^>]*>/g, (_, token) => {
+                    imgTokens.push(token);
+                    return ''; // remove image tag from text portion
+                });
+
+                // Strip remaining HTML tags and normalise whitespace
+                const textContent = cleanedSeg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+                if (textContent.length > 0) {
+                    segments.push({ type: 'text', value: textContent });
+                }
+                // Always emit image segments AFTER their paragraph text
+                // (images that appear inside a paragraph belong to that paragraph's question)
+                for (const token of imgTokens) {
+                    segments.push({ type: 'image', value: token });
+                }
+            }
+
+            console.log(`📄 Total segments (text+image): ${segments.length}`);
+
+            // ─────────────────────────────────────────────────────────────────
+            // Step 3: Parse segments sequentially.
+            //         Text segments → existing line-based parser.
+            //         Image segments → attach to the *current* question
+            //         (the one that was most recently started or is being built).
+            // ─────────────────────────────────────────────────────────────────
             const questions = [];
+            const pendingImages = []; // image tokens seen before their question line
             let currentQuestion = null;
             let questionNumber = 1;
-            
-            console.log(`🔍 Found ${blocks.length} text blocks to process`);
-            
-            // Debug: Show first few blocks
-            console.log('📋 First few blocks preview:');
-            blocks.slice(0, 3).forEach((block, idx) => {
-                console.log(`Block ${idx + 1}:`, block.substring(0, 100) + '...');
-            });
-            
-            // Process each block
-            for (let i = 0; i < blocks.length; i++) {
-                const block = blocks[i];
-                const lines = block.split('\n').map(line => line.trim()).filter(line => line);
-                
-                if (lines.length === 0) continue;
+
+            for (let i = 0; i < segments.length; i++) {
+                const seg = segments[i];
+
+                if (seg.type === 'image') {
+                    // Attach image to the current question being built
+                    const dataUri = imageMap.get(seg.value);
+                    if (dataUri) {
+                        if (!currentQuestion) {
+                            // Figure placed above its question paragraph (common for
+                            // floating/anchored Word images) - attach to the NEXT question.
+                            pendingImages.push(seg.value);
+                            console.log('[Parser] Image precedes any question line; deferred to next question (segment ' + i + ')');
+                        }
+                        const target = currentQuestion;
+                        if (target) {
+                            if (!target.images) target.images = [];
+                            target.images.push(dataUri);
+                            console.log(`🖼️  Image attached to Q${target.id} (segment ${i})`);
+                        }
+                    }
+                    continue;
+                }
+
+                // Text segment
+                const line = seg.value;
+                if (!line) continue;
 
                 try {
-                    // Check if this block starts a new question
-                    const firstLine = lines[0];
-                    console.log(`🔍 Checking line: "${firstLine}" - isQuestionLine: ${this.isQuestionLine(firstLine)}`);
-                    
-                    if (this.isQuestionLine(firstLine)) {
-                        // Save previous question if exists
+                    if (this.isQuestionLine(line)) {
                         if (currentQuestion) {
                             this.finalizeQuestion(currentQuestion);
                             questions.push(currentQuestion);
-                            console.log(`✅ Completed question ${currentQuestion.id}: ${currentQuestion.text.substring(0, 50)}...`);
+                            console.log(`✅ Completed Q${currentQuestion.id}: ${currentQuestion.text.substring(0, 50)}...`);
                         }
-                        
-                        // Start new question
-                        currentQuestion = this.createEnhancedQuestionFromLine(firstLine, questionNumber);
+                        currentQuestion = this.createEnhancedQuestionFromLine(line, questionNumber);
                         questionNumber++;
-                        console.log(`🆕 New question detected: ${currentQuestion.text.substring(0, 50)}...`);
-                        
-                        // Process remaining lines in this block
-                        this.processEnhancedQuestionLines(currentQuestion, lines.slice(1));
+                        if (pendingImages.length > 0) {
+                            if (!currentQuestion.images) currentQuestion.images = [];
+                            for (const deferredToken of pendingImages) {
+                                const deferredUri = imageMap.get(deferredToken);
+                                if (deferredUri) currentQuestion.images.push(deferredUri);
+                            }
+                            console.log('[Parser] Attached ' + pendingImages.length + ' deferred image(s) to Q' + currentQuestion.id);
+                            pendingImages.length = 0;
+                        }
+                        console.log(`🆕 New question ${currentQuestion.id}: ${currentQuestion.text.substring(0, 50)}...`);
                     } else if (currentQuestion) {
-                        // Continue processing lines for current question
-                        this.processEnhancedQuestionLines(currentQuestion, lines);
+                        this.processEnhancedQuestionLines(currentQuestion, [line]);
                     }
-                } catch (blockError) {
-                    console.error(`❌ Error processing block ${i + 1}:`, blockError);
+                } catch (lineError) {
+                    console.error(`❌ Error processing segment ${i}:`, lineError);
                 }
             }
-            
-            // Don't forget the last question
+
+            // Save last question
             if (currentQuestion) {
                 this.finalizeQuestion(currentQuestion);
                 questions.push(currentQuestion);
-                console.log(`✅ Completed final question ${currentQuestion.id}`);
+                console.log(`✅ Completed final Q${currentQuestion.id}`);
             }
-            
+
             console.log(`🎉 Successfully parsed ${questions.length} questions`);
-            
-            // Check if any questions were parsed
+
+            // ─────────────────────────────────────────────────────────────────
+            // Step 4: Fallback — if nothing parsed, try raw-text line-by-line
+            // ─────────────────────────────────────────────────────────────────
             if (questions.length === 0) {
-                console.log('⚠️ No questions found with block parsing, trying line-by-line parsing...');
-                
-                // Fallback: Try line-by-line parsing
+                console.log('⚠️ HTML-segment parsing found 0 questions — trying raw-text fallback...');
+                const textResult = await mammoth.extractRawText({ buffer: fileBuffer });
+                const cleanedText = textResult.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
                 const fallbackQuestions = this.parseQuestionsLineByLine(cleanedText);
+
                 if (fallbackQuestions.length > 0) {
-                    console.log(`✅ Fallback parsing found ${fallbackQuestions.length} questions`);
+                    console.log(`✅ Fallback found ${fallbackQuestions.length} questions`);
                     questions.push(...fallbackQuestions);
                 } else {
-                    console.log('❌ Both parsing methods failed');
                     const error = new Error('No valid questions found in the document. Please check the format.');
                     error.details = {
                         requiredFormat: 'Questions must start with Q1, Question 1, or 1) followed by text and [marks]',
@@ -168,13 +241,16 @@ class DocumentParser {
                     throw error;
                 }
             }
-            
-            // Validate all questions have required data
+
+            // Validate
             const validation = this.validateQuestions(questions);
             if (validation.errors.length > 0) {
                 console.warn('⚠️ Validation warnings:', validation.errors);
             }
-            
+
+            const withImages = questions.filter(q => q.images && q.images.length > 0).length;
+            console.log(`🖼️  Image assignment complete. ${withImages}/${questions.length} questions have images.`);
+
             return questions;
             
         } catch (error) {
@@ -307,9 +383,12 @@ class DocumentParser {
     }
 
     processEnhancedQuestionLines(question, lines) {
+        const autoLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
         for (const line of lines) {
             const trimmedLine = line.trim();
-            
+            if (!trimmedLine) continue;
+
             // Check for options (A., B., C., D.) or (True, False)
             if (this.isEnhancedOptionLine(trimmedLine)) {
                 this.processEnhancedOptionLine(question, trimmedLine);
@@ -321,6 +400,29 @@ class DocumentParser {
             // Check for explanation or additional text
             else if (this.isExplanationLine(trimmedLine)) {
                 this.processExplanationLine(question, trimmedLine);
+            }
+            // Not a question line and not anything else — treat as a bare list item
+            // (Word auto-lettered lists lose their A/B/C/D prefix in raw text extraction)
+            else if (!this.isQuestionLine(trimmedLine)) {
+                if (this.isImagePlaceholderLine(trimmedLine)) {
+                    console.log('[Parser] Skipping image caption placeholder: ' + trimmedLine.substring(0, 40));
+                    continue;
+                }
+                const nextLetter = autoLetters[question.options.length];
+                if (nextLetter && question.options.length < 6) {
+                    // Only auto-assign if we haven't started getting explicit lettered options
+                    // OR if existing options were also auto-assigned
+                    const hasExplicitOptions = question.options.some(o => o.explicit);
+                    if (!hasExplicitOptions) {
+                        question.options.push({
+                            letter: nextLetter,
+                            text: trimmedLine,
+                            isCorrect: false,
+                            explicit: false  // flag: came from auto-assignment
+                        });
+                        console.log(`📋 Auto-assigned option ${nextLetter}: ${trimmedLine.substring(0, 30)}`);
+                    }
+                }
             }
         }
     }
@@ -336,8 +438,10 @@ class DocumentParser {
     // Enhanced answer line detection
     isEnhancedAnswerLine(line) {
         return /Correct Answer:\s*[A-D]/i.test(line) || 
+               /Correct Answer:\s*(True|False)/i.test(line) ||
                /उत्तर:\s*[A-D]/i.test(line) ||
                /Answer:\s*[A-D]/i.test(line) ||
+               /Answer:\s*(True|False)/i.test(line) ||
                /Key:\s*[A-D]/i.test(line) ||
                /Solution:\s*[A-D]/i.test(line);
     }
@@ -350,6 +454,11 @@ class DocumentParser {
                /Hint:/i.test(line);
     }
 
+    // Word writes bracketed alt-text/caption placeholders like "[image here in Word]"
+    // wherever a picture sits. These must never become MCQ options.
+    isImagePlaceholderLine(line) {
+        return /^\s*[\[\(].{0,120}\b(image|img|picture|photo|figure|diagram)\b[^\]\)]{0,80}[\]\)]\s*$/i.test(line);
+    }
     processEnhancedOptionLine(question, line) {
         let optionLetter, optionText;
 
@@ -372,11 +481,19 @@ class DocumentParser {
                               .replace(/\s*\*correct\*\s*/i, '')
                               .trim();
 
-        question.options.push({
+        const optionEntry = {
             letter: optionLetter,
             text: optionText,
-            isCorrect: false // Will be set later if found in answer
-        });
+            isCorrect: false, // Will be set later if found in answer
+            explicit: true    // This option had an explicit A/B/C/D letter prefix
+        };
+        const existingIndex = question.options.findIndex(o => o.letter === optionLetter);
+        if (existingIndex >= 0) {
+            question.options[existingIndex] = optionEntry;
+            console.log('[Parser] Replaced duplicate-letter option ' + optionLetter + ': ' + optionText.substring(0, 30));
+        } else {
+            question.options.push(optionEntry);
+        }
 
         console.log(`📋 Added option ${optionLetter}: ${optionText.substring(0, 30)}...`);
     }
@@ -384,8 +501,10 @@ class DocumentParser {
     processEnhancedAnswerLine(question, line) {
         const answerPatterns = [
             /Correct Answer:\s*([A-D])/i,
+            /Correct Answer:\s*(True|False)/i,
             /उत्तर:\s*([A-D])/i,
             /Answer:\s*([A-D])/i,
+            /Answer:\s*(True|False)/i,
             /Key:\s*([A-D])/i,
             /Solution:\s*([A-D])/i
         ];
@@ -393,14 +512,19 @@ class DocumentParser {
         for (const pattern of answerPatterns) {
             const answerMatch = line.match(pattern);
             if (answerMatch) {
-                question.correctAnswer = answerMatch[1].toUpperCase();
-                console.log(`🎯 Set correct answer for question ${question.id}: ${answerMatch[1].toUpperCase()}`);
+                const rawAnswer = answerMatch[1].trim();
+
+                // Normalise True/False answers to A/B so they match stored options
+                let normalised = rawAnswer.toUpperCase();
+                if (normalised === 'TRUE')  normalised = 'A';
+                if (normalised === 'FALSE') normalised = 'B';
+
+                question.correctAnswer = normalised;
+                console.log(`🎯 Set correct answer for question ${question.id}: ${normalised} (raw: "${rawAnswer}")`);
                 
                 // Mark the correct option
                 question.options.forEach(option => {
-                    if (option.letter === question.correctAnswer) {
-                        option.isCorrect = true;
-                    }
+                    option.isCorrect = (option.letter === question.correctAnswer);
                 });
                 break;
             }
@@ -432,35 +556,73 @@ class DocumentParser {
     }
 
     finalizeQuestion(question) {
-        // For True/False questions, ensure we have both options
-        if (question.type === 'truefalse' && question.options.length === 0) {
+        // ── True/False detection ──────────────────────────────────────────────
+        // 1. Check option texts (most reliable — works for image T/F too)
+        const hasTrueFalseOptions =
+            question.options.length === 2 &&
+            question.options.some(o => /^true$/i.test(o.text.trim())) &&
+            question.options.some(o => /^false$/i.test(o.text.trim()));
+
+        // 2. Check question text mentions both words
+        const lowerText = (question.text || '').toLowerCase();
+        const textSaysTF = lowerText.includes('true') && lowerText.includes('false');
+
+        if (hasTrueFalseOptions || textSaysTF) {
+            question.type = 'truefalse';
+
+            // Guarantee options are normalised to A=True, B=False
+            if (question.options.length === 0) {
+                question.options = [
+                    { letter: 'A', text: 'True',  isCorrect: false, explicit: true },
+                    { letter: 'B', text: 'False', isCorrect: false, explicit: true }
+                ];
+            } else {
+                // Re-assign letters so True is always A, False always B
+                question.options.forEach(opt => {
+                    if (/^true$/i.test(opt.text.trim()))  opt.letter = 'A';
+                    if (/^false$/i.test(opt.text.trim())) opt.letter = 'B';
+                });
+            }
+        } else if (question.options.length === 0 && question.type === 'truefalse') {
+            // Type was pre-set but no options yet
             question.options = [
-                { letter: 'A', text: 'True', isCorrect: false },
-                { letter: 'B', text: 'False', isCorrect: false }
+                { letter: 'A', text: 'True',  isCorrect: false, explicit: true },
+                { letter: 'B', text: 'False', isCorrect: false, explicit: true }
             ];
-            console.log(`🔧 Added default True/False options for question ${question.id}`);
         }
 
-        // If no correct answer found in answer lines, check options for indicators
+        // ── Correct answer normalisation ──────────────────────────────────────
+        // If correctAnswer was stored as "True"/"False" (from old docs), convert to A/B
+        if (question.correctAnswer) {
+            const ca = question.correctAnswer.trim().toUpperCase();
+            if (ca === 'TRUE')  question.correctAnswer = 'A';
+            if (ca === 'FALSE') question.correctAnswer = 'B';
+        }
+
+        // If no correct answer found in explicit answer lines, check option texts for markers
         if (!question.correctAnswer) {
             for (const option of question.options) {
-                if (option.text.includes('(Correct)') || option.text.includes('(सही)')) {
+                if (/(Correct|\(सही\)|✓|\*correct\*)/i.test(option.text)) {
                     question.correctAnswer = option.letter;
                     option.isCorrect = true;
+                    option.text = option.text
+                        .replace(/\s*\(Correct\)\s*/i, '')
+                        .replace(/\s*\(सही\)\s*/i, '')
+                        .replace(/\s*✓\s*/g, '')
+                        .replace(/\s*\*correct\*\s*/i, '')
+                        .trim();
                     console.log(`🎯 Found correct answer from option text: ${option.letter}`);
                     break;
                 }
             }
         }
 
-        // Ensure all options have isCorrect property
+        // ── Sync isCorrect flags ──────────────────────────────────────────────
         question.options.forEach(option => {
-            if (option.isCorrect === undefined) {
-                option.isCorrect = (option.letter === question.correctAnswer);
-            }
+            option.isCorrect = (option.letter === question.correctAnswer);
         });
 
-        // Add metadata
+        // ── Metadata ──────────────────────────────────────────────────────────
         question.totalOptions = question.options.length;
         question.parsedAt = new Date().toISOString();
     }
@@ -495,7 +657,6 @@ class DocumentParser {
         }
     }
 
-    // Validate Army Number format (JC543031A pattern)
     // Validate Army Number format (supports both JC543031A and 145699Z patterns)
     isValidArmyNumber(armyNumber) {
         // Pattern 1: Old format - JC543031A (2 letters + 6 digits + optional letter)
@@ -607,15 +768,39 @@ class DocumentParser {
                         correctAnswers++;
                         console.log(`✅ Q${question.id}: Correct +${question.marks} marks`);
                     } else {
-                        console.log(`❌ Q${question.id}: Incorrect (Expected: ${question.correctAnswer}, Got: ${candidateAnswer.selectedAnswer})`);
+                        // Negative marking: -0.25 only for True/False questions
+                        if (question.type === 'truefalse') {
+                            obtainedMarks -= 0.25;
+                            console.log(`❌ Q${question.id}: Incorrect True/False — Negative marking -0.25`);
+                        } else {
+                            console.log(`❌ Q${question.id}: Incorrect (Expected: ${question.correctAnswer}, Got: ${candidateAnswer.selectedAnswer})`);
+                        }
                     }
                 } else {
                     console.log(`➖ Q${question.id}: Not attempted`);
                 }
             });
 
+            // Clamp so marks never go below 0
+            obtainedMarks = Math.max(0, obtainedMarks);
+
             const percentage = totalPossibleMarks > 0 ? (obtainedMarks / totalPossibleMarks) * 100 : 0;
-            const status = percentage >= 40 ? 'PASS' : 'FAIL';
+            
+            // Calculate grade based on percentage
+            let grade = 'F';
+            if (percentage >= 80) {
+                grade = 'D';  // 80+ = D
+            } else if (percentage >= 70) {
+                grade = 'A';  // 70-79 = A
+            } else if (percentage >= 60) {
+                grade = 'B';  // 60-69 = B
+            } else if (percentage >= 50) {
+                grade = 'C';  // 50-59 = C
+            } else if (percentage >= 40) {
+                grade = 'E';  // 40-49 = E
+            } else {
+                grade = 'F';  // <40 = F
+            }
 
             const result = {
                 armyNumber: candidate.armyNumber,
@@ -625,7 +810,7 @@ class DocumentParser {
                 totalScore: obtainedMarks,
                 maxMarks: totalPossibleMarks,
                 percentage: percentage.toFixed(2),
-                status: status,
+                status: grade,  // Changed from PASS/FAIL to grade
                 questionsAttempted: questionsAttempted,
                 correctAnswers: correctAnswers,
                 totalQuestions: questions.length,
@@ -642,7 +827,7 @@ class DocumentParser {
         console.log(`\n🎉 Results calculation completed for ${sortedResults.length} candidates`);
         
         // Print summary
-        const passCount = sortedResults.filter(r => r.status === 'PASS').length;
+        const passCount = sortedResults.filter(r => r.status !== 'F').length;  // Count all grades except F
         const averagePercentage = sortedResults.reduce((sum, r) => sum + parseFloat(r.percentage), 0) / sortedResults.length;
         
         console.log(`📊 Summary: ${passCount}/${sortedResults.length} passed, Average: ${averagePercentage.toFixed(2)}%`);
@@ -669,6 +854,40 @@ class DocumentParser {
                 throw new Error('No results data available for export');
             }
 
+            // Recalculate grades for all results (in case they were calculated with old PASS/FAIL logic)
+            results = results.map(result => {
+                const percentage = parseFloat(result.percentage);
+                let grade = 'F';
+                if (percentage >= 80) {
+                    grade = 'D';  // 80+ = D (Excellent)
+                } else if (percentage >= 70) {
+                    grade = 'A';  // 70-79 = A (Very Good)
+                } else if (percentage >= 60) {
+                    grade = 'B';  // 60-69 = B (Good)
+                } else if (percentage >= 50) {
+                    grade = 'C';  // 50-59 = C (Average)
+                } else if (percentage >= 40) {
+                    grade = 'E';  // 40-49 = E (Pass)
+                } else {
+                    grade = 'F';  // <40 = F (Fail)
+                }
+                return { ...result, status: grade };
+            });
+
+            // Define column widths (in DXA units - 1440 DXA = 1 inch)
+            const { WidthType } = docxModule;
+            const columnWidths = [
+                1200,  // Army Number
+                1000,  // Rank
+                2000,  // Name (wider to prevent wrapping)
+                1500,  // Unit (wider to prevent wrapping)
+                800,   // Total Marks
+                800,   // Marks Obtained
+                800,   // Percentage
+                700,   // Status
+                1200   // Date of Exam (wider for longer text)
+            ];
+
             // Create table headers
             const tableRows = [
                 new TableRow({
@@ -679,6 +898,7 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[0], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
@@ -687,6 +907,7 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[1], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
@@ -695,6 +916,7 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[2], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
@@ -703,14 +925,7 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
-                            margins: { top: 100, bottom: 100, left: 100, right: 100 }
-                        }),
-                        new TableCell({ 
-                            children: [new Paragraph({ 
-                                text: "Marks Obtained", 
-                                bold: true,
-                                spacing: { before: 100, after: 100 }
-                            })],
+                            width: { size: columnWidths[3], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
@@ -719,6 +934,16 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[4], type: WidthType.DXA },
+                            margins: { top: 100, bottom: 100, left: 100, right: 100 }
+                        }),
+                        new TableCell({ 
+                            children: [new Paragraph({ 
+                                text: "Marks Obtained", 
+                                bold: true,
+                                spacing: { before: 100, after: 100 }
+                            })],
+                            width: { size: columnWidths[5], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
@@ -727,22 +952,25 @@ class DocumentParser {
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[6], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
                             children: [new Paragraph({ 
-                                text: "Status", 
+                                text: "Grade", 
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[7], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         }),
                         new TableCell({ 
                             children: [new Paragraph({ 
-                                text: "Date", 
+                                text: "Date of Exam", 
                                 bold: true,
                                 spacing: { before: 100, after: 100 }
                             })],
+                            width: { size: columnWidths[8], type: WidthType.DXA },
                             margins: { top: 100, bottom: 100, left: 100, right: 100 }
                         })
                     ]
@@ -768,8 +996,8 @@ class DocumentParser {
                     result.rank || 'N/A', 
                     result.name || 'N/A',
                     result.unit || 'N/A',
-                    `${result.totalScore || result.score || 0}`,
-                    `${result.totalMarks || result.maxMarks || result.totalQuestions || 10}`,
+                    `${result.totalMarks || result.maxMarks || result.totalQuestions || 10}`,  // Total Marks first
+                    `${result.totalScore || result.score || 0}`,  // Marks Obtained second
                     (result.percentage || '0') + '%',
                     result.status || 'N/A',
                     new Date().toLocaleDateString()
@@ -779,12 +1007,13 @@ class DocumentParser {
                 
                 tableRows.push(
                     new TableRow({
-                        children: rowData.map(cellText => 
+                        children: rowData.map((cellText, colIndex) => 
                             new TableCell({ 
                                 children: [new Paragraph({ 
                                     text: String(cellText),
                                     spacing: { before: 100, after: 100 }
                                 })],
+                                width: { size: columnWidths[colIndex], type: WidthType.DXA },
                                 margins: {
                                     top: 100,
                                     bottom: 100,
@@ -802,9 +1031,12 @@ class DocumentParser {
             // Calculate statistics
             const totalCandidates = results.length;
             const averageScore = results.reduce((sum, r) => sum + parseFloat(r.percentage), 0) / totalCandidates;
-            const passCount = results.filter(r => r.status === 'PASS').length;
+            const passCount = results.filter(r => r.status !== 'F').length;  // Count all grades except F
             const passPercentage = ((passCount / totalCandidates) * 100).toFixed(1);
-            const topper = results[0]; // Highest percentage
+            
+            // Find topper - sort by percentage descending and get first
+            const sortedByPercentage = [...results].sort((a, b) => parseFloat(b.percentage) - parseFloat(a.percentage));
+            const topper = sortedByPercentage[0]; // Highest percentage
 
             // Create document
             const doc = new Document({

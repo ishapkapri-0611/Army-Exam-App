@@ -76,8 +76,12 @@ class DocumentParser {
                 throw new Error('Empty file buffer provided');
             }
 
-            // --- Step 1: Extract HTML with embedded base64 images ---
-            const imageMap = new Map(); // placeholder id → base64 data URI
+            // ─────────────────────────────────────────────────────────────────
+            // Step 1: Convert to HTML, embedding each image as a base64 data-URI
+            //         and replacing its <img> src with a unique __IMG_N__ token
+            //         so we can track exactly which paragraph each image lives in.
+            // ─────────────────────────────────────────────────────────────────
+            const imageMap = new Map(); // token → base64 data-URI
             let imageCounter = 0;
 
             const htmlResult = await mammoth.convertToHtml(
@@ -85,12 +89,15 @@ class DocumentParser {
                 {
                     convertImage: mammoth.images.imgElement(async (image) => {
                         try {
-                            const imageBuffer = await image.read('base64');
-                            const dataUri = `data:${image.contentType};base64,${imageBuffer}`;
-                            const placeholder = `__IMG_${imageCounter++}__`;
-                            imageMap.set(placeholder, dataUri);
-                            // Return placeholder text so it appears in extracted text
-                            return { src: placeholder };
+                            const b64 = await image.read('base64');
+                            console.log('[Parser] Embedded image media type: ' + image.contentType);
+                            if (/emf|wmf|msmetafile|tiff/i.test(image.contentType || '')) {
+                                console.warn('[Parser] WARNING: ' + image.contentType + ' images cannot be displayed by the candidate app. Re-save the picture in the Word file as JPG/PNG.');
+                            }
+                            const dataUri = `data:${image.contentType};base64,${b64}`;
+                            const token = `__IMG_${imageCounter++}__`;
+                            imageMap.set(token, dataUri);
+                            return { src: token };
                         } catch (imgErr) {
                             console.warn('⚠️ Could not process image:', imgErr.message);
                             return { src: '' };
@@ -99,46 +106,81 @@ class DocumentParser {
                 }
             );
 
-            // --- Step 2: Also extract plain text for line-based parsing ---
-            const textResult = await mammoth.extractRawText({ buffer: fileBuffer });
-            const text = textResult.value;
-
-            console.log('📄 Raw text extracted, length:', text.length);
-            console.log(`🖼️  Images found in document: ${imageMap.size}`);
-
-            // Build an ordered list of image placeholders from the HTML so we know
-            // the position of each image relative to the surrounding text
             const htmlContent = htmlResult.value;
-            const imagePlaceholders = []; // { placeholder, index in html }
-            imageMap.forEach((_, placeholder) => {
-                const idx = htmlContent.indexOf(placeholder);
-                if (idx !== -1) imagePlaceholders.push({ placeholder, idx });
-            });
-            imagePlaceholders.sort((a, b) => a.idx - b.idx);
+            console.log(`🖼️  Total images found: ${imageMap.size}`);
 
-            // --- Step 3: Parse text as before ---
-            // Clean up text and normalize line breaks
-            const cleanedText = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+            // ─────────────────────────────────────────────────────────────────
+            // Step 2: Split HTML into a flat, ordered list of "segments".
+            //         Each segment is either a text line OR an image token.
+            //         This preserves exact document order and avoids any
+            //         index-matching heuristics.
+            // ─────────────────────────────────────────────────────────────────
+            // Split on paragraph / list-item boundaries
+            const rawSegments = htmlContent.split(/<\/p>|<\/li>|<br\s*\/?>/i);
 
-            // We'll attach images to questions after parsing using html paragraph positions
-            // Build a simplified paragraph list from the html for image association
-            const htmlParagraphs = htmlContent
-                .split(/<\/p>|<\/li>/)
-                .map(p => p.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
-                .filter(p => p.length > 0);
-            
-            // Parse line-by-line — images create empty lines in raw text which break
-            // block-based splitting, so we process each line individually and skip empties
-            const allLines = cleanedText.split('\n').map(line => line.trim());
+            // ordered list: { type: 'text'|'image', value: string }
+            const segments = [];
+
+            for (const seg of rawSegments) {
+                // Extract image tokens from this paragraph first
+                const imgTokens = [];
+                const cleanedSeg = seg.replace(/<img[^>]+src="(__IMG_\d+__)"[^>]*>/g, (_, token) => {
+                    imgTokens.push(token);
+                    return ''; // remove image tag from text portion
+                });
+
+                // Strip remaining HTML tags and normalise whitespace
+                const textContent = cleanedSeg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+                if (textContent.length > 0) {
+                    segments.push({ type: 'text', value: textContent });
+                }
+                // Always emit image segments AFTER their paragraph text
+                // (images that appear inside a paragraph belong to that paragraph's question)
+                for (const token of imgTokens) {
+                    segments.push({ type: 'image', value: token });
+                }
+            }
+
+            console.log(`📄 Total segments (text+image): ${segments.length}`);
+
+            // ─────────────────────────────────────────────────────────────────
+            // Step 3: Parse segments sequentially.
+            //         Text segments → existing line-based parser.
+            //         Image segments → attach to the *current* question
+            //         (the one that was most recently started or is being built).
+            // ─────────────────────────────────────────────────────────────────
             const questions = [];
+            const pendingImages = []; // image tokens seen before their question line
             let currentQuestion = null;
             let questionNumber = 1;
 
-            console.log(`🔍 Found ${allLines.length} lines to process`);
+            for (let i = 0; i < segments.length; i++) {
+                const seg = segments[i];
 
-            for (let i = 0; i < allLines.length; i++) {
-                const line = allLines[i];
-                if (!line) continue; // skip empty lines (from image paragraphs)
+                if (seg.type === 'image') {
+                    // Attach image to the current question being built
+                    const dataUri = imageMap.get(seg.value);
+                    if (dataUri) {
+                        if (!currentQuestion) {
+                            // Figure placed above its question paragraph (common for
+                            // floating/anchored Word images) - attach to the NEXT question.
+                            pendingImages.push(seg.value);
+                            console.log('[Parser] Image precedes any question line; deferred to next question (segment ' + i + ')');
+                        }
+                        const target = currentQuestion;
+                        if (target) {
+                            if (!target.images) target.images = [];
+                            target.images.push(dataUri);
+                            console.log(`🖼️  Image attached to Q${target.id} (segment ${i})`);
+                        }
+                    }
+                    continue;
+                }
+
+                // Text segment
+                const line = seg.value;
+                if (!line) continue;
 
                 try {
                     if (this.isQuestionLine(line)) {
@@ -149,15 +191,25 @@ class DocumentParser {
                         }
                         currentQuestion = this.createEnhancedQuestionFromLine(line, questionNumber);
                         questionNumber++;
-                        console.log(`🆕 New question: ${currentQuestion.text.substring(0, 50)}...`);
+                        if (pendingImages.length > 0) {
+                            if (!currentQuestion.images) currentQuestion.images = [];
+                            for (const deferredToken of pendingImages) {
+                                const deferredUri = imageMap.get(deferredToken);
+                                if (deferredUri) currentQuestion.images.push(deferredUri);
+                            }
+                            console.log('[Parser] Attached ' + pendingImages.length + ' deferred image(s) to Q' + currentQuestion.id);
+                            pendingImages.length = 0;
+                        }
+                        console.log(`🆕 New question ${currentQuestion.id}: ${currentQuestion.text.substring(0, 50)}...`);
                     } else if (currentQuestion) {
                         this.processEnhancedQuestionLines(currentQuestion, [line]);
                     }
                 } catch (lineError) {
-                    console.error(`❌ Error processing line ${i + 1}:`, lineError);
+                    console.error(`❌ Error processing segment ${i}:`, lineError);
                 }
             }
 
+            // Save last question
             if (currentQuestion) {
                 this.finalizeQuestion(currentQuestion);
                 questions.push(currentQuestion);
@@ -165,18 +217,20 @@ class DocumentParser {
             }
 
             console.log(`🎉 Successfully parsed ${questions.length} questions`);
-            
-            // Check if any questions were parsed
+
+            // ─────────────────────────────────────────────────────────────────
+            // Step 4: Fallback — if nothing parsed, try raw-text line-by-line
+            // ─────────────────────────────────────────────────────────────────
             if (questions.length === 0) {
-                console.log('⚠️ No questions found with block parsing, trying line-by-line parsing...');
-                
-                // Fallback: Try line-by-line parsing
+                console.log('⚠️ HTML-segment parsing found 0 questions — trying raw-text fallback...');
+                const textResult = await mammoth.extractRawText({ buffer: fileBuffer });
+                const cleanedText = textResult.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
                 const fallbackQuestions = this.parseQuestionsLineByLine(cleanedText);
+
                 if (fallbackQuestions.length > 0) {
-                    console.log(`✅ Fallback parsing found ${fallbackQuestions.length} questions`);
+                    console.log(`✅ Fallback found ${fallbackQuestions.length} questions`);
                     questions.push(...fallbackQuestions);
                 } else {
-                    console.log('❌ Both parsing methods failed');
                     const error = new Error('No valid questions found in the document. Please check the format.');
                     error.details = {
                         requiredFormat: 'Questions must start with Q1, Question 1, or 1) followed by text and [marks]',
@@ -191,59 +245,15 @@ class DocumentParser {
                     throw error;
                 }
             }
-            
-            // Validate all questions have required data
+
+            // Validate
             const validation = this.validateQuestions(questions);
             if (validation.errors.length > 0) {
                 console.warn('⚠️ Validation warnings:', validation.errors);
             }
 
-            // --- Step 4: Assign images to questions using HTML paragraph proximity ---
-            // Strategy: distribute images to questions in document order.
-            // Each image is assigned to the question whose rawText appears nearest
-            // before the image in the html paragraph list.
-            if (imageMap.size > 0) {
-                // Build question → html-paragraph index map by matching rawText
-                const questionParagraphIndex = questions.map(q => {
-                    const searchText = q.rawText ? q.rawText.substring(0, 40).toLowerCase() : '';
-                    const idx = htmlParagraphs.findIndex(p => p.toLowerCase().includes(searchText));
-                    return idx === -1 ? 0 : idx;
-                });
-
-                imagePlaceholders.forEach(({ placeholder }) => {
-                    const dataUri = imageMap.get(placeholder);
-                    if (!dataUri) return;
-
-                    // Find which paragraph in htmlParagraphs contains this placeholder
-                    const paraIdx = htmlParagraphs.findIndex(p => p.includes(placeholder));
-
-                    // Find the question whose paragraph index is closest but <= paraIdx
-                    let bestQ = null;
-                    let bestDiff = Infinity;
-                    questions.forEach((q, qi) => {
-                        const qParaIdx = questionParagraphIndex[qi];
-                        const diff = paraIdx - qParaIdx;
-                        if (diff >= 0 && diff < bestDiff) {
-                            bestDiff = diff;
-                            bestQ = q;
-                        }
-                    });
-
-                    if (bestQ) {
-                        if (!bestQ.images) bestQ.images = [];
-                        bestQ.images.push(dataUri);
-                        console.log(`🖼️  Assigned image to question ${bestQ.id}`);
-                    } else if (questions.length > 0) {
-                        // Fallback: attach to last question
-                        const lastQ = questions[questions.length - 1];
-                        if (!lastQ.images) lastQ.images = [];
-                        lastQ.images.push(dataUri);
-                    }
-                });
-
-                console.log(`🖼️  Image assignment complete. Questions with images: ${questions.filter(q => q.images && q.images.length > 0).length}`);
-            }
-
+            const withImages = questions.filter(q => q.images && q.images.length > 0).length;
+            console.log(`🖼️  Image assignment complete. ${withImages}/${questions.length} questions have images.`);
 
             return questions;
             
@@ -398,6 +408,10 @@ class DocumentParser {
             // Not a question line and not anything else — treat as a bare list item
             // (Word auto-lettered lists lose their A/B/C/D prefix in raw text extraction)
             else if (!this.isQuestionLine(trimmedLine)) {
+                if (this.isImagePlaceholderLine(trimmedLine)) {
+                    console.log('[Parser] Skipping image caption placeholder: ' + trimmedLine.substring(0, 40));
+                    continue;
+                }
                 const nextLetter = autoLetters[question.options.length];
                 if (nextLetter && question.options.length < 6) {
                     // Only auto-assign if we haven't started getting explicit lettered options
@@ -428,8 +442,10 @@ class DocumentParser {
     // Enhanced answer line detection
     isEnhancedAnswerLine(line) {
         return /Correct Answer:\s*[A-D]/i.test(line) || 
+               /Correct Answer:\s*(True|False)/i.test(line) ||
                /उत्तर:\s*[A-D]/i.test(line) ||
                /Answer:\s*[A-D]/i.test(line) ||
+               /Answer:\s*(True|False)/i.test(line) ||
                /Key:\s*[A-D]/i.test(line) ||
                /Solution:\s*[A-D]/i.test(line);
     }
@@ -442,6 +458,11 @@ class DocumentParser {
                /Hint:/i.test(line);
     }
 
+    // Word writes bracketed alt-text/caption placeholders like "[image here in Word]"
+    // wherever a picture sits. These must never become MCQ options.
+    isImagePlaceholderLine(line) {
+        return /^\s*[\[\(].{0,120}\b(image|img|picture|photo|figure|diagram)\b[^\]\)]{0,80}[\]\)]\s*$/i.test(line);
+    }
     processEnhancedOptionLine(question, line) {
         let optionLetter, optionText;
 
@@ -464,12 +485,19 @@ class DocumentParser {
                               .replace(/\s*\*correct\*\s*/i, '')
                               .trim();
 
-        question.options.push({
+        const optionEntry = {
             letter: optionLetter,
             text: optionText,
             isCorrect: false, // Will be set later if found in answer
             explicit: true    // This option had an explicit A/B/C/D letter prefix
-        });
+        };
+        const existingIndex = question.options.findIndex(o => o.letter === optionLetter);
+        if (existingIndex >= 0) {
+            question.options[existingIndex] = optionEntry;
+            console.log('[Parser] Replaced duplicate-letter option ' + optionLetter + ': ' + optionText.substring(0, 30));
+        } else {
+            question.options.push(optionEntry);
+        }
 
         console.log(`📋 Added option ${optionLetter}: ${optionText.substring(0, 30)}...`);
     }
@@ -477,8 +505,10 @@ class DocumentParser {
     processEnhancedAnswerLine(question, line) {
         const answerPatterns = [
             /Correct Answer:\s*([A-D])/i,
+            /Correct Answer:\s*(True|False)/i,
             /उत्तर:\s*([A-D])/i,
             /Answer:\s*([A-D])/i,
+            /Answer:\s*(True|False)/i,
             /Key:\s*([A-D])/i,
             /Solution:\s*([A-D])/i
         ];
@@ -486,14 +516,19 @@ class DocumentParser {
         for (const pattern of answerPatterns) {
             const answerMatch = line.match(pattern);
             if (answerMatch) {
-                question.correctAnswer = answerMatch[1].toUpperCase();
-                console.log(`🎯 Set correct answer for question ${question.id}: ${answerMatch[1].toUpperCase()}`);
+                const rawAnswer = answerMatch[1].trim();
+
+                // Normalise True/False answers to A/B so they match stored options
+                let normalised = rawAnswer.toUpperCase();
+                if (normalised === 'TRUE')  normalised = 'A';
+                if (normalised === 'FALSE') normalised = 'B';
+
+                question.correctAnswer = normalised;
+                console.log(`🎯 Set correct answer for question ${question.id}: ${normalised} (raw: "${rawAnswer}")`);
                 
                 // Mark the correct option
                 question.options.forEach(option => {
-                    if (option.letter === question.correctAnswer) {
-                        option.isCorrect = true;
-                    }
+                    option.isCorrect = (option.letter === question.correctAnswer);
                 });
                 break;
             }
@@ -525,35 +560,73 @@ class DocumentParser {
     }
 
     finalizeQuestion(question) {
-        // For True/False questions, ensure we have both options
-        if (question.type === 'truefalse' && question.options.length === 0) {
+        // ── True/False detection ──────────────────────────────────────────────
+        // 1. Check option texts (most reliable — works for image T/F too)
+        const hasTrueFalseOptions =
+            question.options.length === 2 &&
+            question.options.some(o => /^true$/i.test(o.text.trim())) &&
+            question.options.some(o => /^false$/i.test(o.text.trim()));
+
+        // 2. Check question text mentions both words
+        const lowerText = (question.text || '').toLowerCase();
+        const textSaysTF = lowerText.includes('true') && lowerText.includes('false');
+
+        if (hasTrueFalseOptions || textSaysTF) {
+            question.type = 'truefalse';
+
+            // Guarantee options are normalised to A=True, B=False
+            if (question.options.length === 0) {
+                question.options = [
+                    { letter: 'A', text: 'True',  isCorrect: false, explicit: true },
+                    { letter: 'B', text: 'False', isCorrect: false, explicit: true }
+                ];
+            } else {
+                // Re-assign letters so True is always A, False always B
+                question.options.forEach(opt => {
+                    if (/^true$/i.test(opt.text.trim()))  opt.letter = 'A';
+                    if (/^false$/i.test(opt.text.trim())) opt.letter = 'B';
+                });
+            }
+        } else if (question.options.length === 0 && question.type === 'truefalse') {
+            // Type was pre-set but no options yet
             question.options = [
-                { letter: 'A', text: 'True', isCorrect: false },
-                { letter: 'B', text: 'False', isCorrect: false }
+                { letter: 'A', text: 'True',  isCorrect: false, explicit: true },
+                { letter: 'B', text: 'False', isCorrect: false, explicit: true }
             ];
-            console.log(`🔧 Added default True/False options for question ${question.id}`);
         }
 
-        // If no correct answer found in answer lines, check options for indicators
+        // ── Correct answer normalisation ──────────────────────────────────────
+        // If correctAnswer was stored as "True"/"False" (from old docs), convert to A/B
+        if (question.correctAnswer) {
+            const ca = question.correctAnswer.trim().toUpperCase();
+            if (ca === 'TRUE')  question.correctAnswer = 'A';
+            if (ca === 'FALSE') question.correctAnswer = 'B';
+        }
+
+        // If no correct answer found in explicit answer lines, check option texts for markers
         if (!question.correctAnswer) {
             for (const option of question.options) {
-                if (option.text.includes('(Correct)') || option.text.includes('(सही)')) {
+                if (/(Correct|\(सही\)|✓|\*correct\*)/i.test(option.text)) {
                     question.correctAnswer = option.letter;
                     option.isCorrect = true;
+                    option.text = option.text
+                        .replace(/\s*\(Correct\)\s*/i, '')
+                        .replace(/\s*\(सही\)\s*/i, '')
+                        .replace(/\s*✓\s*/g, '')
+                        .replace(/\s*\*correct\*\s*/i, '')
+                        .trim();
                     console.log(`🎯 Found correct answer from option text: ${option.letter}`);
                     break;
                 }
             }
         }
 
-        // Ensure all options have isCorrect property
+        // ── Sync isCorrect flags ──────────────────────────────────────────────
         question.options.forEach(option => {
-            if (option.isCorrect === undefined) {
-                option.isCorrect = (option.letter === question.correctAnswer);
-            }
+            option.isCorrect = (option.letter === question.correctAnswer);
         });
 
-        // Add metadata
+        // ── Metadata ──────────────────────────────────────────────────────────
         question.totalOptions = question.options.length;
         question.parsedAt = new Date().toISOString();
     }
@@ -699,12 +772,21 @@ class DocumentParser {
                         correctAnswers++;
                         console.log(`✅ Q${question.id}: Correct +${question.marks} marks`);
                     } else {
-                        console.log(`❌ Q${question.id}: Incorrect (Expected: ${question.correctAnswer}, Got: ${candidateAnswer.selectedAnswer})`);
+                        // Negative marking: -0.25 only for True/False questions
+                        if (question.type === 'truefalse') {
+                            obtainedMarks -= 0.25;
+                            console.log(`❌ Q${question.id}: Incorrect True/False — Negative marking -0.25`);
+                        } else {
+                            console.log(`❌ Q${question.id}: Incorrect (Expected: ${question.correctAnswer}, Got: ${candidateAnswer.selectedAnswer})`);
+                        }
                     }
                 } else {
                     console.log(`➖ Q${question.id}: Not attempted`);
                 }
             });
+
+            // Clamp so marks never go below 0
+            obtainedMarks = Math.max(0, obtainedMarks);
 
             const percentage = totalPossibleMarks > 0 ? (obtainedMarks / totalPossibleMarks) * 100 : 0;
             

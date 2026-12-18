@@ -1,6 +1,6 @@
 # 🎖️ Army Examination System
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/ishapkapri/army-examination-system)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](https://github.com/ishapkapri/army-examination-system)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg)](https://github.com/ishapkapri/army-examination-system)
 [![License](https://img.shields.io/badge/license-Proprietary-red.svg)](LICENSE.txt)
 [![Developer](https://img.shields.io/badge/developer-Ishap%20Kapri-green.svg)](https://github.com/ishapkapri)
@@ -244,11 +244,20 @@ Special thanks to:
 
 ## 🔄 **Version History**
 
-### v2.0.0 (2025) - Current
+### v3.0.0 (2026) - Current
+- Professional UI redesign (dark navy + gold military theme)
+- Image support in MCQ questions
+- Negative marking for True/False questions (-0.25)
+- Individual candidate timer (full duration per candidate)
+- Letter grading system (A, B, C, D, E, F)
+- New army number format support (e.g. 145699Z)
+- Improved question ID mapping and mark calculation
+- Correct topper selection in results
+
+### v2.0.0 (2025)
 - Complete rewrite with modern architecture
 - Enhanced security features
 - Auto-discovery network system
-- Professional UI/UX design
 - Comprehensive monitoring system
 - Word document integration
 
@@ -270,7 +279,7 @@ Special thanks to:
 
 <div align="center">
 
-**Army Examination System v2.0.0**  
+**Army Examination System v3.0.0**  
 *Professional. Secure. Reliable.*
 
 **Developed by [Ishap Kapri](https://github.com/ishapkapri) with pride for the Indian Army** 🇮🇳

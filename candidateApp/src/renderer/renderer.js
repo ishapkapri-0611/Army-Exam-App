@@ -45,20 +45,36 @@ function setupInputValidation() {
     if (armyNumberInput) {
         armyNumberInput.addEventListener('input', (e) => {
             e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            
+            if (errorElement) errorElement.textContent = '';
+
             // Enable/disable login button based on input
             // Support both old format (JC543031A) and new format (145699Z)
             const oldPattern = /^[A-Z]{2}\d{6}[A-Z]?$/;
             const newPattern = /^\d+[A-Z]$/;
             const isValid = oldPattern.test(e.target.value) || newPattern.test(e.target.value);
-            
+
             if (loginBtn) {
                 loginBtn.disabled = !isValid || !serverInfo;
             }
         });
-        
+
+        armyNumberInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && loginBtn && !loginBtn.disabled) {
+                handleLogin();
+            }
+        });
+
         // Focus on army number input
         armyNumberInput.focus();
+    }
+
+    const passwordInput = document.getElementById('candidate-password');
+    if (passwordInput) {
+        passwordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && loginBtn && !loginBtn.disabled) {
+                handleLogin();
+            }
+        });
     }
 }
 
@@ -67,12 +83,27 @@ function setupEventListeners() {
     if (window.electronAPI) {
         window.electronAPI.onExamStart((examData) => {
             console.log('Exam started:', examData);
+            // Candidates who log in before the invigilator starts receive the
+            // secure, per-session question variant here. Persist it before
+            // opening the instruction page; otherwise it sees an empty cache.
+            localStorage.setItem('examQuestions', JSON.stringify(examData.questions || []));
+            localStorage.setItem('examDuration', String(examData.duration || 60));
+            if (examData.startTime) {
+                localStorage.setItem('examStartTime', examData.startTime);
+            }
             // Navigate to exam page
             window.location.href = 'exam-page.html';
         });
         
         window.electronAPI.onExamData((examData) => {
             console.log('Exam data received:', examData);
+            // Reconnecting candidates can receive exam-data before exam-start.
+            // Keep the local variant current for the instruction page.
+            if (Array.isArray(examData?.questions) && examData.questions.length > 0) {
+                localStorage.setItem('examQuestions', JSON.stringify(examData.questions));
+                localStorage.setItem('examDuration', String(examData.duration || 60));
+                if (examData.startTime) localStorage.setItem('examStartTime', examData.startTime);
+            }
         });
         
         window.electronAPI.onServerDisconnected((data) => {
@@ -193,16 +224,23 @@ async function handleLogin() {
     }
     
     // Disable login button during login attempt
+    const loginBtnLabel = document.getElementById('loginBtnLabel');
     if (loginBtn) {
         loginBtn.disabled = true;
-        loginBtn.textContent = 'Logging in...';
+        if (loginBtnLabel) {
+            loginBtnLabel.textContent = 'Logging in...';
+        } else {
+            loginBtn.textContent = 'Logging in...';
+        }
     }
     
     try {
         console.log('Attempting login with:', armyNumber);
+        const passwordInput = document.getElementById('candidate-password');
         
         const loginData = {
             armyNumber: armyNumber,
+            password: passwordInput ? passwordInput.value : '',
             serverInfo: serverInfo
         };
         
@@ -242,7 +280,11 @@ async function handleLogin() {
         // Re-enable login button
         if (loginBtn) {
             loginBtn.disabled = false;
-            loginBtn.textContent = 'Login';
+            if (loginBtnLabel) {
+                loginBtnLabel.textContent = 'Login to Examination';
+            } else {
+                loginBtn.textContent = 'Login';
+            }
         }
     }
 }
